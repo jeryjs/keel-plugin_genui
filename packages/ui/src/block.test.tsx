@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { browserAdapter } from "./host";
+import { renderBlock, SETTLE_MS } from "./block";
+import { clearBlocks } from "./store";
+
+beforeEach(() => {
+  clearBlocks();
+  document.body.innerHTML = '<div data-msg-id="m1"></div>';
+});
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+function mount(code: string, host = browserAdapter()): ShadowRoot {
+  const el = renderBlock(code, undefined, host);
+  const message = document.querySelector("[data-msg-id]")!;
+  message.replaceChildren(el);
+  return el.shadowRoot!;
+}
+
+describe("renderBlock", () => {
+  it("renders layout and content inside a shadow root", () => {
+    const root = mount('Card("Hi", [Text("**bold**"), Badge("ok", "good")])');
+    expect(root.querySelector(".g-card .g-title")?.textContent).toBe("Hi");
+    expect(root.querySelector("strong")?.textContent).toBe("bold");
+    expect(root.querySelector(".g-pill.p-good")).not.toBeNull();
+    expect(root.querySelector("style")?.textContent).toContain("--g-accent");
+  });
+
+  it("renders the longest valid prefix while streaming", () => {
+    const root = mount('Card("Hi", [Text("one"), Text("tw');
+    expect(root.querySelector(".g-card")).not.toBeNull();
+    expect(root.querySelector(".g-diag")).toBeNull();
+  });
+
+  it("shows diagnostics once a broken block settles", async () => {
+    vi.useFakeTimers();
+    try {
+      const root = mount('Card("Hi", [Nope()])');
+      await vi.advanceTimersByTimeAsync(SETTLE_MS + 50);
+      expect(root.querySelector(".g-diag")?.textContent).toMatch(/Nope/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps $state across a re-invocation with new code (streaming)", async () => {
+    const code = '$n = 1\nButton("inc", Set($n, $n + 1))\nText("n=" + $n)';
+    let root = mount(code);
+    await tick();
+    (root.querySelector("button") as HTMLButtonElement).click();
+    await tick();
+    expect(root.textContent).toContain("n=2");
+    root = mount(code + '\nText("more")');
+    await tick();
+    expect(root.textContent).toContain("n=2");
+    expect(root.textContent).toContain("more");
+  });
+
+  it("routes Send and Queue to the host adapter", async () => {
+    const send = vi.fn();
+    const queue = vi.fn();
+    const root = mount('Button("Go", Send("go now"))', browserAdapter({ send, queue }));
+    await tick();
+    (root.querySelector("button") as HTMLButtonElement).click();
+    await tick();
+    expect(send).toHaveBeenCalledWith("go now");
+  });
+});

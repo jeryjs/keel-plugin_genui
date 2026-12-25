@@ -4,5 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.tsx"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4"
   }
 }
