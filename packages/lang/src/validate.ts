@@ -1,10 +1,12 @@
 // Ported from ComicBit/bb-plugin-genui (Apache-2.0), modified
-import type { CallExpr, Decl, Expr, Program, Statement } from "./ast";
+import type { CallExpr, DataSource, Decl, Expr, Program, Statement } from "./ast";
 import {
   ACTIONS,
+  DATA_SOURCES,
   CONSTANTS,
   FORBIDDEN_PROPERTIES,
   FUNCTIONS,
+  LIMITS,
   METHODS,
   type ComponentSpec,
   type FunctionName,
@@ -211,6 +213,11 @@ function implicitStateValue(holds: StateKind | undefined, spec: ComponentSpec, s
   return { type: "literal", value: "", pos };
 }
 
+/** `Query(...)` or `Mutation(...)`: valid only as the whole value of a named statement. */
+function isSourceCall(expr: Expr): expr is CallExpr {
+  return expr.type === "call" && Object.hasOwn(DATA_SOURCES, expr.name);
+}
+
 /** Checks parsed statements against the catalog; reports into `diagnostics`. */
 export function validate(statements: readonly Statement[], diagnostics: DiagnosticList, catalog: Catalog): Program {
   return new Validator(diagnostics, catalog).run(statements);
@@ -219,6 +226,9 @@ export function validate(statements: readonly Statement[], diagnostics: Diagnost
 class Validator {
   private readonly states = new Map<string, { readonly index: number; readonly decl: Decl }>();
   private readonly named = new Map<string, Decl>();
+  private readonly sources = new Map<string, DataSource>();
+  /** Refs of each Query/Mutation statement's args and default, gathered when it is checked. */
+  private readonly sourceRefs = new Map<string, Refs>();
 
   constructor(
     private readonly diagnostics: DiagnosticList,
@@ -248,6 +258,11 @@ class Validator {
       } else {
         this.named.set(statement.name, statement);
       }
+    }
+
+    // Registered up front: `Run(save)` may come before `save = Mutation(...)`.
+    for (const decl of this.named.values()) {
+      if (isSourceCall(decl.value)) this.sourceRefs.set(decl.name, this.sourceDecl(decl, decl.value));
     }
 
     const explicitStates = new Set(this.states.keys());
@@ -305,7 +320,84 @@ class Validator {
     for (const [name, decl] of this.named) {
       if (!used.has(name)) this.diagnostics.report(decl.pos, `\`${name}\` is never used`, "warning");
     }
-    return { states: stateDecls, named: this.named, roots, catalog: this.catalog };
+    return { states: stateDecls, named: this.named, roots, sources: this.sources, catalog: this.catalog };
+  }
+
+  /** Checks a `name = Query(...)` / `Mutation(...)` statement and records it; returns the refs of its args and default. */
+  private sourceDecl(decl: Decl, call: CallExpr): Refs {
+    const name = call.name as keyof typeof DATA_SOURCES;
+    const { signature: usage, maxArgs } = DATA_SOURCES[name];
+    const kind = name === "Query" ? "query" : "mutation";
+    const refs: Refs = { named: [], states: [] };
+    if (call.named.length > 0) {
+      this.diagnostics.report(call.named[0].pos, `\`${name}\` takes positional arguments only: ${usage}`);
+    }
+    if (call.args.length === 0 || call.args.length > maxArgs) {
+      this.diagnostics.report(call.pos, `\`${name}\` takes 1 to ${maxArgs} arguments: ${usage}`);
+    }
+    const [toolArg, argsArg, defaultArg, refreshArg] = call.args;
+    let tool = "";
+    if (toolArg !== undefined) {
+      if (toolArg.type === "literal" && typeof toolArg.value === "string" && toolArg.value.trim() !== "") {
+        tool = toolArg.value;
+      } else {
+        this.diagnostics.report(toolArg.pos, `\`${name}\` takes the tool name as a literal string, as in ${name}("list_users", {})`);
+      }
+    }
+    if (argsArg !== undefined) this.check(argsArg, [], refs);
+    if (defaultArg !== undefined && kind === "query") this.check(defaultArg, [], refs);
+    let refresh: number | null = null;
+    if (refreshArg !== undefined && kind === "query" && !(refreshArg.type === "literal" && refreshArg.value === null)) {
+      if (refreshArg.type === "literal" && typeof refreshArg.value === "number" && refreshArg.value >= LIMITS.minRefreshSeconds) {
+        refresh = refreshArg.value;
+      } else {
+        this.diagnostics.report(
+          refreshArg.pos,
+          `\`Query\` refresh is a number of seconds written as a literal, at least ${LIMITS.minRefreshSeconds}, as in 30`,
+        );
+      }
+    }
+    const source: DataSource = {
+      kind,
+      name: decl.name,
+      tool,
+      args: argsArg ?? null,
+      default: kind === "query" ? (defaultArg ?? null) : null,
+      refresh,
+      pos: decl.pos,
+    };
+    this.sources.set(decl.name, source);
+    return refs;
+  }
+
+  /** `Run(source)` and `Reset($a, …)`: argument shapes no ParamSpec can express. */
+  private dataAction(expr: CallExpr, params: readonly string[]): void {
+    if (expr.named.length > 0) {
+      this.diagnostics.report(expr.named[0].pos, `\`${expr.name}\` takes positional arguments only`);
+    }
+    if (expr.name === "Run") {
+      const arg = expr.args[0];
+      if (expr.args.length !== 1) {
+        this.diagnostics.report(expr.pos, "`Run` takes one Query or Mutation name, as in Run(save)");
+      } else if (isSourceCall(arg)) {
+        // Reported as a nested Query/Mutation, with the fix.
+      } else if (!(arg.type === "ident" && this.sources.has(arg.name) && !params.includes(arg.name))) {
+        const label = arg.type === "ident" ? `\`${arg.name}\`` : "its argument";
+        const hint =
+          arg.type === "ident" && !this.named.has(arg.name) ? didYouMean(arg.name, this.sources.keys()) : "";
+        this.diagnostics.report(
+          arg.pos,
+          `\`Run\` takes the name of a Query or Mutation statement, as in Run(save); ${label} is not one.${hint}`,
+        );
+      }
+      return;
+    }
+    if (expr.args.length === 0) {
+      this.diagnostics.report(expr.pos, "`Reset` takes one or more state variables, as in Reset($query, $page)");
+    }
+    for (const arg of expr.args) {
+      if (arg.type !== "state") this.diagnostics.report(arg.pos, "`Reset` takes state variables written as `$name`");
+    }
   }
 
   /**
@@ -398,8 +490,15 @@ class Validator {
 
   /** A named value's refs; a named function (`share = p => ...`) is checked with its parameters in scope. */
   private declRefs(decl: Decl): Refs {
+    const source = this.sourceRefs.get(decl.name);
+    if (source !== undefined) return source;
     if (decl.value.type !== "arrow") return this.refs(decl.value);
-    if (this.catalog.components.has(decl.name) || ACTION_SPECS.has(decl.name) || FUNCTION_ARITY.has(decl.name)) {
+    if (
+      this.catalog.components.has(decl.name) ||
+      ACTION_SPECS.has(decl.name) ||
+      FUNCTION_ARITY.has(decl.name) ||
+      Object.hasOwn(DATA_SOURCES, decl.name)
+    ) {
       this.diagnostics.report(decl.pos, `\`${decl.name}\` is a built-in name; give your function another name`);
     }
     const refs: Refs = { named: [], states: [] };
@@ -580,8 +679,23 @@ class Validator {
   }
 
   private call(expr: CallExpr, params: readonly string[], refs: Refs): void {
+    if (Object.hasOwn(DATA_SOURCES, expr.name)) {
+      // Statement form is handled by sourceDecl; reaching here means it was nested.
+      const example =
+        expr.name === "Query"
+          ? '`users = Query("list_users", {})` on its own line, then read `users.data` here'
+          : '`save = Mutation("save_user", {...})` on its own line, then use `Run(save)` here';
+      this.diagnostics.report(expr.pos, `\`${expr.name}(...)\` must be a statement of its own: write ${example}`);
+      for (const arg of expr.args) this.check(arg, params, refs);
+      return;
+    }
     const spec = this.catalog.components.get(expr.name) ?? ACTION_SPECS.get(expr.name);
     const own = this.named.get(expr.name)?.value;
+    if (expr.name === "Run" || expr.name === "Reset") {
+      this.dataAction(expr, params);
+      for (const arg of expr.args) this.check(arg, params, refs);
+      return;
+    }
     if (spec !== undefined) {
       this.catalogCall(expr, spec);
     } else if (own?.type === "arrow" && !params.includes(expr.name)) {
@@ -717,6 +831,8 @@ class Validator {
         }
         if (got !== undefined) {
           this.diagnostics.report(item.pos, `${label} takes actions: ${ACTION_LIST}; got ${got}`);
+        } else if (item.type === "ident" && this.sources.has(item.name)) {
+          this.diagnostics.report(item.pos, `${label} takes actions; to call \`${item.name}\` write Run(${item.name})`);
         }
       }
     }

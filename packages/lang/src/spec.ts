@@ -104,7 +104,38 @@ export const ACTIONS = {
     params: [{ name: "text", kind: "string" }],
     summary: "copy text to the clipboard",
   },
+  Run: {
+    params: [{ name: "ref", kind: "any" }],
+    summary: "refetch a Query or execute a Mutation, by its name: Run(save)",
+  },
+  Reset: {
+    params: [{ name: "state", kind: "binding" }],
+    summary: "restore state variables to their declared values: Reset($a, $b, …)",
+  },
+  Do: {
+    params: [{ name: "actions", kind: "actions" }],
+    summary: "run actions in order; stops at the first Run that fails",
+  },
 } as const satisfies Record<string, ComponentSpec>;
+
+/**
+ * Data sources: statement-only calls (`name = Query(...)`) that a DataHost
+ * executes outside the language. Reading `name` gives `{status, data, error}`.
+ */
+export const DATA_SOURCES = {
+  Query: {
+    signature: 'name = Query("tool", {args}?, default?, refresh?)',
+    summary: "calls a tool on mount and again whenever the state its args read changes; refresh polls every N seconds",
+    maxArgs: 4,
+  },
+  Mutation: {
+    signature: 'name = Mutation("tool", {args}?)',
+    summary: "calls a tool only when an action runs it: Run(name)",
+    maxArgs: 2,
+  },
+} as const;
+
+export type DataSourceName = keyof typeof DATA_SOURCES;
 
 export type ActionName = keyof typeof ACTIONS;
 
@@ -199,6 +230,8 @@ export const LIMITS = {
    * (`.map`, `.filter`, …) is still capped at listLength.
    */
   loadedListLength: 20_000,
+  /** Smallest Query `refresh` interval, in seconds. */
+  minRefreshSeconds: 1,
 } as const;
 
 /**

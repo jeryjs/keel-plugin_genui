@@ -68,6 +68,20 @@ export type Statement =
   | ({ readonly kind: "named" } & Decl)
   | { readonly kind: "root"; readonly value: Expr };
 
+/** `name = Query(...)` or `name = Mutation(...)`, as validated. */
+export interface DataSource {
+  readonly kind: "query" | "mutation";
+  readonly name: string;
+  readonly tool: string;
+  /** Evaluated against the current state each time the call is made; null means `{}`. */
+  readonly args: Expr | null;
+  /** A Query's `data` until a call succeeds; null means `null`. Always null for a Mutation. */
+  readonly default: Expr | null;
+  /** A Query's polling interval in seconds, or null. */
+  readonly refresh: number | null;
+  readonly pos: Pos;
+}
+
 /** A validated program. Only `compile` creates one. */
 export interface Program {
   /** `$state` declarations in source order. */
@@ -75,6 +89,8 @@ export interface Program {
   readonly named: ReadonlyMap<string, Decl>;
   /** Bare expressions in source order, or the named value `root`. */
   readonly roots: readonly Expr[];
+  /** Query and Mutation statements by name (also present in `named`). */
+  readonly sources: ReadonlyMap<string, DataSource>;
   /** The catalog it was compiled against; evaluation resolves components through it. */
   readonly catalog: Catalog;
 }

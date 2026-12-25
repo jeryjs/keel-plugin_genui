@@ -13,13 +13,14 @@ import { validate } from "./validate";
 /** The fence tag Keel routes to this plugin. */
 export const LANG = "ui";
 
-export type { ArrowExpr, BinaryOperator, CallExpr, Decl, Expr, NamedArg, Program, Statement } from "./ast";
+export type { ArrowExpr, BinaryOperator, CallExpr, DataSource, Decl, Expr, NamedArg, Program, Statement } from "./ast";
 export { DiagnosticList, type Pos } from "./diagnostics";
 export * from "./spec";
 export * from "./types";
 export { collectLoads, dataKey, loadPath, loadsReached, type DataLookup, type DataRequest, type LoadedData } from "./load";
-export { evaluate, initialState, isPlainObject } from "./evaluate";
-export { MAX_PROBES, probeInteractions, type Probe, type ProbeFailure, type ProbeReport } from "./probe";
+export { evaluate, initialState, isPlainObject, sourceArgs } from "./evaluate";
+export { MAX_PROBES, PROBE_ERROR, probeInteractions, sourceProbes, type Probe, type ProbeFailure, type ProbeReport } from "./probe";
+export { DataRuntime, stableKey, type AbortControllerLike, type AbortSignalLike, type DataHost, type DataRuntimeOptions, type DataTimers, type ForwardAction } from "./runtime";
 export { compileStreaming } from "./streaming";
 export { tokenize, type Token } from "./lexer";
 export { parse } from "./parser";

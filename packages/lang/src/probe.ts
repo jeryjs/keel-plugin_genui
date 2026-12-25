@@ -8,7 +8,7 @@
 import type { Program } from "./ast";
 import type { LoadedData } from "./load";
 import { evaluate } from "./evaluate";
-import type { Binding, Diagnostic, UiNode, UiState, Value } from "./types";
+import type { Binding, Diagnostic, SourceSnapshot, SourceSnapshots, UiNode, UiState, Value } from "./types";
 
 /** Interactions tried per block, as in Zeron's visual preflight. */
 export const MAX_PROBES = 24;
@@ -16,13 +16,26 @@ export const MAX_PROBES = 24;
 /** Rating's star count when the spec gives none (ui/components/fieldLogic.ts). */
 const RATING_MAX_DEFAULT = 5;
 
-export interface Probe {
-  /** State name without the `$`. */
-  readonly name: string;
-  readonly value: Value;
-  /** How the reader gets there, e.g. `setting $n to 0`. */
-  readonly describe: string;
-}
+export type Probe =
+  | {
+      readonly kind: "state";
+      /** State name without the `$`. */
+      readonly name: string;
+      readonly value: Value;
+      /** How the reader gets there, e.g. `setting $n to 0`. */
+      readonly describe: string;
+    }
+  | {
+      /** A Query or Mutation settling the way a fake DataHost would make it. */
+      readonly kind: "source";
+      readonly name: string;
+      readonly snapshot: SourceSnapshot;
+      /** e.g. `after Run(save) failing`. */
+      readonly describe: string;
+    };
+
+/** The message the fake DataHost fails with. */
+export const PROBE_ERROR = "probe: the tool call failed";
 
 export interface ProbeFailure {
   readonly probe: Probe;
@@ -46,12 +59,17 @@ export function probeInteractions(
   state: UiState,
   initial: { readonly roots: readonly UiNode[]; readonly diagnostics: readonly Diagnostic[] },
   data?: ReadonlyMap<string, LoadedData>,
+  sources: SourceSnapshots = {},
 ): ProbeReport {
   const baseline = new Set(initial.diagnostics.map(diagnosticKey));
-  const probes = interactions(initial.roots, state).slice(0, MAX_PROBES);
+  // Data paths first: there are few, and a failing error branch is the likeliest bug in them.
+  const probes = [...sourceProbes(program, initial.roots), ...interactions(initial.roots, state)].slice(0, MAX_PROBES);
   const failures: ProbeFailure[] = [];
   for (const probe of probes) {
-    const { diagnostics } = evaluate(program, { ...state, [probe.name]: probe.value }, data);
+    const { diagnostics } =
+      probe.kind === "state"
+        ? evaluate(program, { ...state, [probe.name]: probe.value }, data, sources)
+        : evaluate(program, state, data, { ...sources, [probe.name]: probe.snapshot });
     const added = diagnostics.filter((d) => d.severity === "error" && !baseline.has(diagnosticKey(d)));
     if (added.length > 0) failures.push({ probe, diagnostics: added });
   }
@@ -66,7 +84,7 @@ export function interactions(roots: readonly UiNode[], state: UiState): Probe[] 
     const key = `${name}=${JSON.stringify(value)}`;
     if (seen.has(key) || JSON.stringify(state[name] ?? null) === JSON.stringify(value)) return;
     seen.add(key);
-    probes.push({ name, value, describe });
+    probes.push({ kind: "state", name, value, describe });
   };
   visit(roots, (node) => {
     for (const [name, value, describe] of nodeProbes(node)) add(name, value, describe);
@@ -118,11 +136,44 @@ function nodeProbes(node: UiNode): [string, Value, string][] {
 }
 
 function setActions(action: Value | undefined): [string, Value, string][] {
-  return list(action).flatMap((item): [string, Value, string][] =>
-    isObject(item) && item.kind === "action" && item.type === "set" && typeof item.name === "string"
+  return list(action).flatMap((item): [string, Value, string][] => {
+    if (!isObject(item) || item.kind !== "action") return [];
+    if (item.type === "do") return setActions(item.actions);
+    return item.type === "set" && typeof item.name === "string"
       ? [[item.name, item.value ?? null, `pressing a button that sets $${item.name} to ${show(item.value ?? null)}`]]
-      : [],
-  );
+      : [];
+  });
+}
+
+/**
+ * What a fake DataHost can do to the card: every Query fails, and every
+ * Mutation some rendered action runs succeeds (with null data) or fails.
+ */
+export function sourceProbes(program: Program, roots: readonly UiNode[]): Probe[] {
+  const probes: Probe[] = [];
+  const failed: SourceSnapshot = { status: "error", error: PROBE_ERROR };
+  for (const source of program.sources.values()) {
+    if (source.kind === "query") probes.push({ kind: "source", name: source.name, snapshot: failed, describe: `after Query ${source.name} failing` });
+  }
+  const run = new Set<string>();
+  const collect = (value: Value): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) collect(item);
+    } else if (isObject(value)) {
+      if (value.kind === "action" && value.type === "run" && typeof value.name === "string") run.add(value.name);
+      if (value.kind === "function") return;
+      for (const item of Object.values(value)) collect(item);
+    }
+  };
+  collect(roots as readonly Value[]);
+  for (const name of run) {
+    if (program.sources.get(name)?.kind !== "mutation") continue;
+    probes.push(
+      { kind: "source", name, snapshot: { status: "success", data: null, error: null }, describe: `after Run(${name}) succeeding` },
+      { kind: "source", name, snapshot: failed, describe: `after Run(${name}) failing` },
+    );
+  }
+  return probes;
 }
 
 function visit(value: Value | readonly UiNode[], onNode: (node: UiNode) => void): void {

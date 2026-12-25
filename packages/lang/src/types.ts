@@ -84,7 +84,30 @@ export type Action =
       readonly value: Value;
     }
   | { readonly kind: "action"; readonly type: "openUrl"; readonly url: string }
-  | { readonly kind: "action"; readonly type: "copy"; readonly text: string };
+  | { readonly kind: "action"; readonly type: "copy"; readonly text: string }
+  /** `Run(name)`: refetch a Query or execute a Mutation, by its statement name. */
+  | { readonly kind: "action"; readonly type: "run"; readonly name: string; readonly source: "query" | "mutation" }
+  /** `Reset($a, …)`: restore state variables to their declared initial values. Names exclude the `$`. */
+  | { readonly kind: "action"; readonly type: "reset"; readonly names: readonly string[] }
+  /** `Do([a, b])`: run actions in order, stopping at the first that fails. */
+  | { readonly kind: "action"; readonly type: "do"; readonly actions: readonly Action[] };
+
+export type SourceStatus = "idle" | "loading" | "success" | "error";
+
+/**
+ * What a Query or Mutation holds right now. `data` is absent until a call
+ * succeeds (the evaluator then reads the Query's `default`), and kept while a
+ * refetch is loading or after it fails.
+ */
+export interface SourceSnapshot {
+  readonly status: SourceStatus;
+  readonly data?: Value;
+  /** The last failure's message; null unless `status` is "error". */
+  readonly error: string | null;
+}
+
+/** Query/Mutation name → its snapshot. Missing names read as idle. */
+export type SourceSnapshots = Readonly<Record<string, SourceSnapshot>>;
 
 /** Mutable state of one rendered UI: `$name` → value (keys exclude the `$`). */
 export type UiState = Readonly<Record<string, Value>>;

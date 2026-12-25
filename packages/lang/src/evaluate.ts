@@ -3,7 +3,8 @@ import type { ArrowExpr, CallExpr, Expr, Program } from "./ast";
 import { CONSTANTS, FORBIDDEN_PROPERTIES, LIMITS, type ComponentSpec, type ParamSpec } from "./spec";
 import { DiagnosticList, type Pos } from "./diagnostics";
 import { dataKey, loadsReached, type LoadedData } from "./load";
-import type { Action, Binding, Diagnostic, FunctionValue, UiNode, UiState, Value } from "./types";
+import type { DataSource } from "./ast";
+import type { Action, Binding, Diagnostic, FunctionValue, SourceSnapshots, UiNode, UiState, Value } from "./types";
 import {
   ACTION_SPECS,
   ARROW_ONLY,
@@ -192,11 +193,14 @@ class Interpreter {
   /** `#index` per enclosing map iteration, appended to node keys. */
   private suffix = "";
   private readonly cache = new Map<string, { readonly value: Value } | { readonly error: RuntimeError }>();
+  /** The `{status, data, error}` objects made for Query/Mutation names, unwrapped to `.data` when passed to a component. */
+  private readonly sourceValues = new WeakSet<object>();
 
   constructor(
     private readonly program: Program,
     private readonly state: UiState,
     private readonly data: ReadonlyMap<string, LoadedData>,
+    private readonly sources: SourceSnapshots = {},
   ) {}
 
   /** Reports a failure (a load still in flight is none) and restores the evaluation context saved before it; rethrows anything else. */
@@ -346,7 +350,8 @@ class Interpreter {
     const suffix = this.suffix;
     this.suffix = "";
     try {
-      const value = this.expr(decl.value, null);
+      const source = this.program.sources.get(name);
+      const value = source !== undefined ? this.sourceValue(source) : this.expr(decl.value, null);
       this.cache.set(name, { value });
       this.suffix = suffix;
       return value;
@@ -354,6 +359,20 @@ class Interpreter {
       if (error instanceof RuntimeError) this.cache.set(name, { error });
       throw error;
     }
+  }
+
+  /** `{status, data, error}` for a Query/Mutation name; `data` is the Query's default until a call succeeds. */
+  private sourceValue(source: DataSource): Value {
+    const snapshot = Object.hasOwn(this.sources, source.name) ? this.sources[source.name] : undefined;
+    const data =
+      snapshot !== undefined && snapshot.data !== undefined
+        ? snapshot.data
+        : source.default === null
+          ? null
+          : this.expr(source.default, null);
+    const value: PlainObject = { status: snapshot?.status ?? "idle", data, error: snapshot?.error ?? null };
+    this.sourceValues.add(value);
+    return value;
   }
 
   private number(value: Value, pos: Pos, label: string): number {
@@ -515,7 +534,9 @@ class Interpreter {
       const binding: Binding = { kind: "binding", name: arg.name, value: coerced };
       return binding;
     }
-    const value = param.kind === "function" ? this.value(arg, scope) : this.expr(arg, scope);
+    let value = param.kind === "function" ? this.value(arg, scope) : this.expr(arg, scope);
+    // A Query/Mutation passed whole (`Table(users)`) means its data.
+    if (typeof value === "object" && value !== null && this.sourceValues.has(value)) value = (value as PlainObject).data ?? null;
     if (param.kind === "nodes") return this.children(value, arg.pos, label, key);
     if (param.kind === "actions") return this.actions(value, arg.pos, label);
     if (value === null) {
@@ -603,6 +624,21 @@ class Interpreter {
       if (first.type !== "state") throw new RuntimeError(first.pos, "Set needs a state variable written as `$name`");
       const second = argument(call, spec.params, 1)!;
       return { kind: "action", type: "set", name: first.name, value: this.expr(second, scope) };
+    }
+    if (call.name === "Run") {
+      const source = first.type === "ident" ? this.program.sources.get(first.name) : undefined;
+      if (source === undefined) throw new RuntimeError(first.pos, "Run needs the name of a Query or Mutation");
+      return { kind: "action", type: "run", name: source.name, source: source.kind };
+    }
+    if (call.name === "Reset") {
+      const names = call.args.map((arg) => {
+        if (arg.type !== "state") throw new RuntimeError(arg.pos, "Reset needs state variables written as `$name`");
+        return arg.name;
+      });
+      return { kind: "action", type: "reset", names };
+    }
+    if (call.name === "Do") {
+      return { kind: "action", type: "do", actions: this.actions(this.expr(first, scope), first.pos, "`Do`") };
     }
     const value = this.expr(first, scope);
     if (value === null || typeof value === "object") {
@@ -829,8 +865,9 @@ export function evaluate(
   program: Program,
   state: UiState,
   data = NO_DATA,
+  sources: SourceSnapshots = {},
 ): { roots: UiNode[]; diagnostics: Diagnostic[] } {
-  const interpreter = new Interpreter(program, state, data);
+  const interpreter = new Interpreter(program, state, data, sources);
   const roots: UiNode[] = [];
   for (const expr of program.roots) {
     const key = `${expr.pos.line}:${expr.pos.column}`;
@@ -847,4 +884,27 @@ export function evaluate(
     }
   }
   return { roots, diagnostics: interpreter.diagnostics.items };
+}
+
+/**
+ * The args of Query/Mutation `name` at `state`: `{}` when the statement gives
+ * none. `pending` is true while a file they Load is still being read.
+ */
+export function sourceArgs(
+  program: Program,
+  name: string,
+  state: UiState,
+  data = NO_DATA,
+  sources: SourceSnapshots = {},
+): { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly error: string; readonly pending: boolean } {
+  const source = program.sources.get(name);
+  if (source === undefined) return { ok: false, error: `\`${name}\` is not a Query or Mutation`, pending: false };
+  if (source.args === null) return { ok: true, value: {} };
+  const interpreter = new Interpreter(program, state, data, sources);
+  try {
+    return { ok: true, value: interpreter.expr(source.args, null) };
+  } catch (error) {
+    const failure = interpreter.recover(error, 0, "");
+    return { ok: false, error: failure.message, pending: failure instanceof LoadPending };
+  }
 }
