@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head><title>Tally counter</title>
+<style>
+  .wrap{display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px}
+  .n{font-size:48px;font-weight:600;color:var(--primary)}
+  .row{display:flex;gap:8px}
+</style></head>
+<body>
+<div class="wrap">
+  <div class="n" id="n">0</div>
+  <div class="row">
+    <button id="minus">−1</button><button id="plus">+1</button><button id="reset">Reset</button>
+  </div>
+  <button id="send">Send the count</button>
+</div>
+<script>
+  var n = Number(localStorage.getItem("count") || 0);
+  var show = function () { document.getElementById("n").textContent = n; localStorage.setItem("count", String(n)); };
+  document.getElementById("plus").addEventListener("click", function () { n++; show(); });
+  document.getElementById("minus").addEventListener("click", function () { n--; show(); });
+  document.getElementById("reset").addEventListener("click", function () { n = 0; show(); });
+  document.getElementById("send").addEventListener("click", function () { genui.answer("The count is " + n); });
+  show();
+</script>
+</body>
+</html>

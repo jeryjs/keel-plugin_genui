@@ -19,7 +19,8 @@
   ],
   "view": false,
   "renderers": [
-    "ui"
+    "ui",
+    "app"
   ],
   "agentToolsDefaultOn": true,
   "settings": [

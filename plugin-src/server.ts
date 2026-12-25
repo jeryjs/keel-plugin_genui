@@ -30,7 +30,7 @@ export default {
     const offCheck = host.registerAgentTool({
       name: "ui_check",
       description: UI_CHECK_DESCRIPTION,
-      parameters: { type: "object", properties: { spec: { type: "string", description: "The ```ui block's body" } }, required: ["spec"] },
+      parameters: { type: "object", properties: { spec: { type: "string", description: "The ```ui block's body, or an ```app block's HTML" } }, required: ["spec"] },
       // Keel joins entries with spaces; one entry keeps the reference's newlines.
       promptGuidelines: [referenceText()],
       execute: async (_id, params) => result(await checkSpec(host, typeof params.spec === "string" ? params.spec : "")),

@@ -2,6 +2,7 @@
 // BridgeHost and the gallery, so tests drive them with fakes.
 import { COMPONENTS, componentSignature, type ComponentName } from "@genui/catalog";
 import { compile } from "@genui/catalog/strict";
+import { checkApp, looksLikeApp } from "./app-lint";
 import { cap, isReadOnly, readFor, runTool, type BridgeHost } from "@genui/bridge/server";
 import { errorText } from "@genui/bridge";
 import {
@@ -15,6 +16,7 @@ const MAX_OUTLINE = 40;
 
 /** Compiles, reads Loads, runs read-only Queries, probes, and outlines what renders. */
 export async function checkSpec(host: BridgeHost, spec: string): Promise<ToolResult> {
+  if (looksLikeApp(spec)) return checkApp(spec);
   const source = spec.replace(/^\s*```ui\s*\n/, "").replace(/\n```\s*$/, "");
   const { program, diagnostics } = compile(source);
   if (program === null) return { isError: true, text: "✗ does not compile\n" + formatDiagnostics(diagnostics) };

@@ -26,9 +26,10 @@ for (const file of files) {
   if (problems) { failed++; console.error(`✗ ${file}\n${problems.replace(/^/gm, "    ")}`); }
 }
 console.log(`verify: ${files.length - failed}/${files.length} gallery examples clean`);
+const appFailed = await lintApps();
 const overBudget = checkBundle();
 const overPrompt = checkPrompt();
-process.exit(failed === 0 && files.length > 0 && !overBudget && !overPrompt ? 0 : 1);
+process.exit(failed === 0 && files.length > 0 && !overBudget && !overPrompt && !appFailed ? 0 : 1);
 
 /** Always-on agent text ≤ 4,000 o200k tokens (python tiktoken; else chars/3.6). True when over. */
 function checkPrompt() {
@@ -70,4 +71,20 @@ function check(source) {
   if (JSON.stringify(initial.roots).includes('"type":"Loading"')) return "reads files with Load/Snippet; gallery examples must be self-contained";
   const probes = probeInteractions(program, state, initial);
   return probes.failures.map((f) => `${f.probe.describe}: ${formatDiagnostics(f.diagnostics)}`).join("\n");
+}
+
+/** gallery/apps/*.html: every app example passes the ui_check app lint. True when one fails. */
+async function lintApps() {
+  const appDir = join(dir, "apps");
+  if (!existsSync(appDir)) return false;
+  const lint = await build({ entryPoints: ["plugin-src/app-lint.ts"], bundle: true, format: "esm", platform: "node", write: false });
+  const { lintApp } = await import("data:text/javascript;base64," + Buffer.from(lint.outputFiles[0].text).toString("base64"));
+  const pages = readdirSync(appDir).filter((f) => f.endsWith(".html"));
+  let bad = 0;
+  for (const f of pages) {
+    const errors = lintApp(readFileSync(join(appDir, f), "utf8")).filter((p) => p.level === "error");
+    if (errors.length > 0) { bad++; console.error(`✗ apps/${f}: ${errors.map((e) => "line " + e.line + ": " + e.message).join("; ")}`); }
+  }
+  console.log(`verify: ${pages.length - bad}/${pages.length} app examples clean`);
+  return bad > 0;
 }

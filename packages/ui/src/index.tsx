@@ -3,3 +3,4 @@ export { browserAdapter, HostContext, RuntimeContext, useHost, useRuntime, type 
 export { blockRecord, clearBlocks, fallbackKey, mountedKey, MAX_BLOCKS } from "./store";
 export { registered } from "./render";
 export { Markdown } from "./markdown";
+export { renderApp } from "./app";

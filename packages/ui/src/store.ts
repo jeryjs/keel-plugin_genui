@@ -41,6 +41,8 @@ export interface BlockRecord {
   data: ReadonlyMap<string, LoadedData>;
   /** The block's data runtime and the complete code it runs; survives streaming re-invocations. */
   live: { readonly code: string; readonly runtime: DataRuntime } | null;
+  /** A ```app block's localStorage (the frame's opaque origin has none of its own). */
+  appStorage: Record<string, string> | null;
   /** Answers this block sent, in order (spec 05): its choices fold to these. */
   sent: string[];
   /** Mounted views to re-render when the record changes outside them. */
@@ -48,7 +50,7 @@ export interface BlockRecord {
 }
 
 function newRecord(): BlockRecord {
-  return { changed: {}, height: null, data: new Map(), live: null, sent: [], listeners: new Set() };
+  return { changed: {}, height: null, data: new Map(), live: null, appStorage: null, sent: [], listeners: new Set() };
 }
 
 /** Re-renders every view of the record. */
