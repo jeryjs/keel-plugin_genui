@@ -1,4 +1,17 @@
 import { build } from "esbuild";
+import { readdirSync, readFileSync } from "node:fs";
+
+/** `virtual:gallery`: gallery/*.ui embedded in the server bundle for ui_examples. */
+const galleryPlugin = {
+  name: "gallery",
+  setup(b) {
+    b.onResolve({ filter: /^virtual:gallery$/ }, () => ({ path: "gallery", namespace: "gallery" }));
+    b.onLoad({ filter: /.*/, namespace: "gallery" }, () => {
+      const entries = readdirSync("gallery").filter((f) => f.endsWith(".ui")).sort().map((f) => [f.slice(0, -3), readFileSync("gallery/" + f, "utf8")]);
+      return { contents: "export default " + JSON.stringify(Object.fromEntries(entries)), loader: "js", watchFiles: entries.map(([n]) => "gallery/" + n + ".ui") };
+    });
+  },
+};
 
 const common = { bundle: true, format: "esm", target: "es2023", logLevel: "info", legalComments: "none" };
 
@@ -18,5 +31,5 @@ await Promise.all([
     metafile: true,
     outExtension: { ".js": ".mjs" },
   }),
-  build({ ...common, entryPoints: { index: "plugin-src/server.ts" }, outdir: "plugin", platform: "node", outExtension: { ".js": ".mjs" } }),
+  build({ ...common, entryPoints: { index: "plugin-src/server.ts" }, outdir: "plugin", platform: "node", plugins: [galleryPlugin], outExtension: { ".js": ".mjs" } }),
 ]);

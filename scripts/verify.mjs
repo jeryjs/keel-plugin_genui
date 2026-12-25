@@ -4,17 +4,18 @@
 import { build } from "esbuild";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 
 const dir = process.argv[2] ?? "gallery";
 const out = await build({
   stdin: {
-    contents: 'export { compile } from "@genui/catalog"; export { evaluate, initialState, probeInteractions, formatDiagnostics } from "@genui/lang";',
+    contents: 'export { compile, alwaysOnText } from "@genui/catalog"; export { evaluate, initialState, probeInteractions, formatDiagnostics } from "@genui/lang";',
     resolveDir: process.cwd(),
     loader: "ts",
   },
   bundle: true, format: "esm", platform: "neutral", write: false, logLevel: "silent",
 });
-const { compile, evaluate, initialState, probeInteractions, formatDiagnostics } = await import(
+const { compile, alwaysOnText, evaluate, initialState, probeInteractions, formatDiagnostics } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -26,7 +27,20 @@ for (const file of files) {
 }
 console.log(`verify: ${files.length - failed}/${files.length} gallery examples clean`);
 const overBudget = checkBundle();
-process.exit(failed === 0 && files.length > 0 && !overBudget ? 0 : 1);
+const overPrompt = checkPrompt();
+process.exit(failed === 0 && files.length > 0 && !overBudget && !overPrompt ? 0 : 1);
+
+/** Always-on agent text ≤ 4,000 o200k tokens (python tiktoken; else chars/3.6). True when over. */
+function checkPrompt() {
+  const BUDGET = 4000;
+  const text = alwaysOnText();
+  const py = spawnSync("python", ["-c", "import sys,tiktoken;print(len(tiktoken.get_encoding('o200k_base').encode(sys.stdin.read())))"], { input: text, encoding: "utf8" });
+  const exact = py.status === 0 && /^\d+\s*$/.test(py.stdout);
+  const tokens = exact ? Number(py.stdout) : Math.ceil(text.length / 3.6);
+  console.log(`prompt: always-on ${tokens} tokens (${exact ? "o200k" : "chars/3.6 estimate"}), ${text.length} chars, budget ${BUDGET}`);
+  if (tokens > BUDGET) { console.error(`prompt: always-on text exceeds ${BUDGET} tokens`); return true; }
+  return false;
+}
 
 /** entry.mjs ≤ 150 KB minified; prints every client file's size. True when over budget. */
 function checkBundle() {

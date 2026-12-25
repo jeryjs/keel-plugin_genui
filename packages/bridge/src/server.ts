@@ -91,6 +91,30 @@ const TOOLS: Record<string, Tool> = {
 /** Tool names the bridge answers, sorted. */
 export const TOOL_NAMES: readonly string[] = Object.keys(TOOLS).sort();
 
+/** Tools with no side effects, which ui_check may run for real; http only with GET/HEAD. */
+export function isReadOnly(tool: string, args: Args): boolean {
+  if (tool.startsWith("files.") && tool !== "files.write") return tool in TOOLS;
+  if (tool.startsWith("git.")) return tool in TOOLS;
+  if (tool === "http") {
+    const method = typeof args.method === "string" ? args.method.toUpperCase() : "GET";
+    return method === "GET" || method === "HEAD";
+  }
+  return false;
+}
+
+/** Runs one bridge tool by name (the same path a block's Query/Mutation takes). */
+export async function runTool(host: BridgeHost, name: string, args: Args): Promise<unknown> {
+  const tool = TOOLS[name];
+  if (tool === undefined) throw new Error(`Unknown tool "${name}". Available: ${TOOL_NAMES.join(", ")}`);
+  return tool(host, args);
+}
+
+/** A file as Load (parsed by extension) or Snippet (raw) reads it. */
+export async function readFor(host: BridgeHost, path: string, raw: boolean): Promise<unknown> {
+  const text = await host.fs.readText(path, MAX_READ_BYTES);
+  return raw ? text : parseFile(path, text);
+}
+
 /** Handles one client message; null when it isn't a bridge request (other traffic). */
 export async function handle(host: BridgeHost, message: unknown, clientId?: string): Promise<Response | null> {
   if (!isRequest(message)) return null;
@@ -121,15 +145,11 @@ async function dispatch(host: BridgeHost, request: Request, clientId: string | u
   switch (request.op) {
     case "query":
     case "mutate": {
-      const tool = TOOLS[request.tool];
-      if (tool === undefined) throw new Error(`Unknown tool "${request.tool}". Available: ${TOOL_NAMES.join(", ")}`);
       const args = typeof request.args === "object" && request.args !== null && !Array.isArray(request.args) ? (request.args as Args) : {};
-      return tool(host, args);
+      return runTool(host, request.tool, args);
     }
-    case "read": {
-      const text = await host.fs.readText(request.path, MAX_READ_BYTES);
-      return request.raw ? text : parseFile(request.path, text);
-    }
+    case "read":
+      return readFor(host, request.path, request.raw);
     case "send": {
       const conversation = host.getActiveConversation(clientId ? { clientId } : undefined) as { conversationId?: unknown } | null;
       const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;

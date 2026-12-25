@@ -26,3 +26,4 @@ export function compile(source: string): ReturnType<typeof compileWith> {
 export function compileStreaming(source: string): ReturnType<typeof compileStreamingWith> {
   return compileStreamingWith(source, CATALOG);
 }
+export { ALWAYS_ON_GROUPS, alwaysOnText, HOST_TOOLS, referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "./reference";
