@@ -4,7 +4,7 @@
 // which does not reach inside a shadow root).
 export const CSS = `
 :host{--g-accent:var(--accent,#3b82f6);--g-accent-soft:var(--accent-soft,rgba(59,130,246,.12));--g-on-accent:var(--accent-contrast,#fff);
---g-text:var(--text,#1f2328);--g-strong:var(--text-strong,var(--g-text));--g-dim:var(--text-dim,#57606a);--g-faint:var(--text-faint,#8c959f);
+--g-text:var(--text,#1f2328);--g-strong:var(--g-text);--g-dim:var(--text-dim,#57606a);--g-faint:var(--text-faint,#8c959f);
 --g-border:var(--border,#d0d7de);--g-border-soft:var(--border-soft,var(--g-border));--g-bg:var(--bg,#fff);--g-elev:var(--bg-elev,#f6f8fa);
 --g-elev2:var(--bg-elev2,var(--g-elev));--g-input:var(--bg-input,var(--g-bg));--g-code-bg:var(--code-bg,var(--g-elev));--g-code:var(--code-text,var(--g-text));
 --g-good:#1a7f37;--g-warn:var(--warning,#b7791f);--g-bad:var(--danger,#cf222e);--g-info:var(--g-accent);--g-r:var(--radius-sm,6px);
@@ -44,7 +44,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g-pre{font-family:var(--font-mono,ui-monospace,monospace);font-size:12.5px;background:var(--g-code-bg);color:var(--g-code);border:1px solid var(--code-border,var(--g-border-soft));border-radius:var(--g-r);padding:10px 12px;overflow:auto;margin:0;line-height:1.55}
 .g-link{color:var(--g-accent);text-decoration:none}.g-link:hover{text-decoration:underline}
 .g-icon{flex:none;vertical-align:-3px}
-.t-good{color:var(--g-good)}.t-warn{color:var(--g-warn)}.t-bad{color:var(--g-bad)}.t-info{color:var(--g-info)}
 .g-dim{color:var(--g-dim)}.g-small{font-size:12px;line-height:16px}.g-mono{font-family:var(--font-mono,ui-monospace,monospace)}
 .g-metric{display:flex;flex-direction:column;gap:2px;min-width:0}
 .g-metric-v{font-size:20px;font-weight:600;line-height:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--g-strong)}
@@ -149,4 +148,6 @@ textarea.g-input{resize:vertical}
 .g-funnel{display:flex;flex-direction:column;gap:2px;font-size:12px}.g-funnel>div{height:14px;border-radius:3px}
 .g-heatmap{display:grid;gap:2px;align-items:center;font-size:11px}.g-hcell{display:block;height:18px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Tone classes last so they win over base colors at equal specificity. */
+.t-good{color:var(--g-good)}.t-warn{color:var(--g-warn)}.t-bad{color:var(--g-bad)}.t-info{color:var(--g-info)}
 `;
