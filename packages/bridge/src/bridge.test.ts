@@ -86,8 +86,8 @@ describe("server dispatcher", () => {
       expect(await handle(host, req({ op: "query", tool: "git.changes", args: { target: bad } }))).toMatchObject({ ok: false });
       expect(await handle(host, req({ op: "query", tool: "git.changes", args: { paths: [bad] } }))).toMatchObject({ ok: false });
     }
-    const log = fakeHost({ bash: vi.fn(async () => ({ ok: true, output: "abc\x1fJery\x1f2026-12-25T10:00:00+01:00\x1ffeat: x" })) });
-    expect(await handle(log, req({ op: "query", tool: "git.commits", args: { limit: 5 } }))).toMatchObject({ data: [{ sha: "abc", author: "Jery", subject: "feat: x" }] });
+    const log = fakeHost({ bash: vi.fn(async () => ({ ok: true, output: "abc\x1fjeryjs\x1f2026-12-25T10:00:00+01:00\x1ffeat: x" })) });
+    expect(await handle(log, req({ op: "query", tool: "git.commits", args: { limit: 5 } }))).toMatchObject({ data: [{ sha: "abc", author: "jeryjs", subject: "feat: x" }] });
     expect(log.bash).toHaveBeenCalledWith(expect.stringMatching(/^git log -n 5 /), expect.anything());
     const nogh = fakeHost({ bash: vi.fn(async () => ({ ok: false, output: "no pull requests found", exitCode: 1 })) });
     expect(await handle(nogh, req({ op: "query", tool: "git.pr", args: {} }))).toMatchObject({ ok: true, data: { available: false, reason: "no pull requests found" } });
