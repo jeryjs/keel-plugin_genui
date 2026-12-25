@@ -65,6 +65,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g-btn.v-destructive{color:var(--g-bad);border-color:color-mix(in srgb,var(--g-bad) 40%,transparent)}
 .g-btn[aria-pressed=true]{border-color:var(--g-accent);background:var(--g-accent-soft)}
 .g-btns{display:flex;flex-wrap:wrap;gap:8px}
+.g-quiet{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;cursor:pointer;color:var(--g-dim);font-size:12px}.g-quiet:hover{color:var(--g-text)}
 .g-filelink{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;color:var(--g-accent)}
 .g-listrows{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
 .g-listrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--g-border-soft)}

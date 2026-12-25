@@ -31,7 +31,7 @@ export interface DataTimers {
   clearTimeout(handle: unknown): void;
 }
 
-/** Actions the runtime does not own: Send, Copy, OpenUrl (and any future host action). Return or resolve `false` to count as failed inside Do. */
+/** Actions the runtime does not own: Send, Queue, Copy, OpenUrl (and any future host action). Return or resolve `false` to count as failed inside Do. */
 export type ForwardAction = (action: Action) => void | boolean | Promise<void | boolean>;
 
 export interface DataRuntimeOptions {

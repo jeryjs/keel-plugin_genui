@@ -17,6 +17,9 @@ const label = { name: "label", kind: "string", optional: true } as const;
 const children = { name: "children", kind: "nodes" } as const;
 /** Where a Table's, Chart's or Metric's numbers come from; a quiet caption under it. */
 const source = { name: "source", kind: "string", optional: true, unlisted: true } as const;
+// Ported from paseo-plugin-genui (Apache-2.0): per-item Comment / Edit controls whose text is queued into the draft reply.
+const comments = { name: "comments", kind: "boolean", optional: true } as const;
+const editable = { name: "editable", kind: "boolean", optional: true } as const;
 
 export const COMPONENTS = {
   Card: {
@@ -103,6 +106,7 @@ export const COMPONENTS = {
       { name: "columns", kind: "list" },
       { name: "rows", kind: "list" },
       source,
+      comments,
     ],
     summary: "rows: lists of values or components",
   },
@@ -134,7 +138,7 @@ export const COMPONENTS = {
   },
   Steps: {
     group: "Data",
-    params: [{ name: "items", kind: "list" }],
+    params: [{ name: "items", kind: "list" }, comments, editable],
     summary: "{title,detail?,status?:done|current|blocked}",
   },
   Timeline: {
@@ -353,7 +357,7 @@ export const COMPONENTS = {
   },
   List: {
     group: "Content",
-    params: [{ name: "items", kind: "list" }],
+    params: [{ name: "items", kind: "list" }, comments, editable],
     summary: "rows {title, detail?, icon?, value?, tone?, action?}",
   },
   Calendar: {
@@ -395,7 +399,7 @@ export const COMPONENTS = {
   },
   OptionCards: {
     group: "Inputs",
-    params: [{ name: "value", kind: "binding" }, { name: "options", kind: "list" }, label],
+    params: [{ name: "value", kind: "binding" }, { name: "options", kind: "list" }, label, comments],
     summary: "picture or detail options {value, title?, detail?, image?, icon?}; a list state picks several",
   },
   Swatches: {
@@ -411,6 +415,14 @@ export const COMPONENTS = {
     group: "Inputs",
     params: [{ name: "value", kind: "binding", holds: "list" }, { name: "columns", kind: "list" }, label],
     summary: "state: list of row objects; columns: keys or {key, label?, type?: text|number|boolean}",
+  },
+  Other: {
+    group: "Inputs",
+    params: [
+      { name: "label", kind: "string", optional: true },
+      { name: "placeholder", kind: "string", optional: true },
+    ],
+    summary: "an \"Other…\" button opening a box for free-form feedback: send it now or queue it into the draft",
   },
   FollowUps: {
     group: "Inputs",
@@ -476,7 +488,7 @@ export const COMPONENTS = {
   },
   Findings: {
     group: "Dev",
-    params: [{ name: "items", kind: "any" }, { name: "title", kind: "string", optional: true }],
+    params: [{ name: "items", kind: "any" }, { name: "title", kind: "string", optional: true }, comments, editable],
     summary: "review/lint/type errors [{severity, title, file?, line?, detail?, fix?, status?: open|fixed|confirmed|rejected}] or a Load()ed lint/tsc report",
   },
   Coverage: {
@@ -527,7 +539,7 @@ export const COMPONENTS = {
   },
   Plan: {
     group: "Manage",
-    params: [{ name: "steps", kind: "list" }, { name: "submit", kind: "string", optional: true, legacy: true }],
+    params: [{ name: "steps", kind: "list" }, { name: "submit", kind: "string", optional: true, legacy: true }, comments, editable],
     summary: "steps the user approves first [{title, detail?, files?, risk?, estimate?}]",
   },
   Decision: {
@@ -535,6 +547,7 @@ export const COMPONENTS = {
     params: [
       { name: "options", kind: "list" },
       { name: "criteria", kind: "list" },
+      comments,
     ],
     summary: "options [{name, scores: 1-5 per criterion, pros?, cons?}] vs criteria; user tunes weights",
   },

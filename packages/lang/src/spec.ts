@@ -104,6 +104,10 @@ export const ACTIONS = {
     params: [{ name: "text", kind: "string" }],
     summary: "copy text to the clipboard",
   },
+  Queue: {
+    params: [{ name: "text", kind: "string" }],
+    summary: "add a line to the user's draft reply without sending",
+  },
   Run: {
     params: [{ name: "ref", kind: "any" }],
     summary: "refetch a Query or execute a Mutation, by its name: Run(save)",

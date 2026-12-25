@@ -4,6 +4,7 @@ import { InTableContext, useHost, useRuntime } from "../host";
 import { Icon as Glyph } from "../icons";
 import { Markdown } from "../markdown";
 import { RenderNode, register } from "../render";
+import { useItemFeedback } from "./feedback";
 import { actions, cn, display, finiteNumber, isNode, isObject, list, optionalText, text, tone, type Props } from "../values";
 
 export function Text({ props }: { props: Props }) {
@@ -107,10 +108,13 @@ export function File({ props }: { props: Props }) {
 /** Rows {title, detail?, icon?, value?, tone?, action?}; a row with an action is clickable. */
 export function List({ props }: { props: Props }) {
   const runtime = useRuntime();
+  const fb = useItemFeedback({ comments: props.comments === true, editable: props.editable === true });
   return (
     <ul class="g-listrows">
       {list(props.items).map((item, index) => {
-        const row: Readonly<Record<string, unknown>> = isObject(item) ? item : { title: item };
+        const given: Readonly<Record<string, unknown>> = isObject(item) ? item : { title: item };
+        const original = { title: text(given.title), ...(optionalText(given.detail) ? { detail: text(given.detail) } : {}) };
+        const row: Readonly<Record<string, unknown>> = { ...given, ...fb.fields(index, original) };
         const run = actions(row.action as Props[string]);
         const t = tone(row.tone);
         const icon = optionalText(row.icon);
@@ -125,6 +129,7 @@ export function List({ props }: { props: Props }) {
             <div class="g-grow">
               <div>{text(row.title)}</div>
               {detail ? <div class="g-small g-dim">{detail}</div> : null}
+              {fb.enabled ? <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{fb.controls(index, `"${original.title}"`, original)}</div> : null}
             </div>
             {value === undefined || value === null ? null : <span class="g-dim"><Cell value={value} /></span>}
             {clickable ? <Glyph name="chevron-right" size={14} class="g-dim" /> : null}

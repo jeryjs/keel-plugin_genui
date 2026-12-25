@@ -85,6 +85,8 @@ export type Action =
     }
   | { readonly kind: "action"; readonly type: "openUrl"; readonly url: string }
   | { readonly kind: "action"; readonly type: "copy"; readonly text: string }
+  /** `Queue("text")`: append a line to the user's draft reply without sending it. */
+  | { readonly kind: "action"; readonly type: "queue"; readonly text: string }
   /** `Run(name)`: refetch a Query or execute a Mutation, by its statement name. */
   | { readonly kind: "action"; readonly type: "run"; readonly name: string; readonly source: "query" | "mutation" }
   /** `Reset($a, …)`: restore state variables to their declared initial values. Names exclude the `$`. */

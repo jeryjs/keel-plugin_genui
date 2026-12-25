@@ -1,0 +1,8 @@
+Card("Before I refactor the cache layer", [
+  Text("Pick any notes to add to your reply, then send when ready."),
+  Row([
+    Button("Keep the public API", Queue("Keep the public API unchanged."), icon: "Plus"),
+    Button("Add benchmarks", Queue("Add a benchmark before and after."), icon: "Plus"),
+    Button("Go ahead", Send("Go ahead with the refactor."), variant: "primary")
+  ])
+])

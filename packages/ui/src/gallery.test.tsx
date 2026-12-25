@@ -10,7 +10,7 @@ const read = (name: string): string => {
   return hit[1];
 };
 
-const TIER_A = "Card Row Stack Grid Tabs Details Divider Carousel Text Callout Metric Badge Icon KeyValue Image File Entity Entity-list Sources Sources-chips List List-dots Table Chart Chart-area Chart-box Chart-funnel Chart-heatmap Chart-histogram Chart-pie Chart-radar Chart-scatter Sparkline Progress Gauge SegmentedBar SegmentedBar-status Steps Timeline Calendar CalendarHeatmap-short Tree Code Diff Diagram Diagram-flow Slider Stepper Toggle Choice Radio Select Checklist ListEditor Input TextArea DateInput Rating OptionCards OptionCards-multi Swatches Swatches-picker Swatches-long-names EditableTable Button Button-destructive Form FollowUps".split(" ");
+const TIER_A = "Card Row Stack Grid Tabs Details Divider Carousel Text Callout Metric Badge Icon KeyValue Image File Entity Entity-list Sources Sources-chips List List-dots Table Chart Chart-area Chart-box Chart-funnel Chart-heatmap Chart-histogram Chart-pie Chart-radar Chart-scatter Sparkline Progress Gauge SegmentedBar SegmentedBar-status Steps Timeline Calendar CalendarHeatmap-short Tree Code Diff Diagram Diagram-flow Slider Stepper Toggle Choice Radio Select Checklist ListEditor Input TextArea DateInput Rating OptionCards OptionCards-multi Swatches Swatches-picker Swatches-long-names EditableTable Button Button-destructive Button-queue Other Form FollowUps".split(" ");
 
 describe("gallery tier A", () => {
   for (const name of TIER_A) {

@@ -1,0 +1,8 @@
+Card("Which database should the prototype use?", [
+  Row([
+    Button("SQLite"),
+    Button("Postgres"),
+    Other(placeholder: "Something else, or a constraint I missed")
+  ]),
+  Steps([{title: "Pick a database"}, {title: "Write the schema", detail: "users, sessions"}], comments: true, editable: true)
+])

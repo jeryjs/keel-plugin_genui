@@ -4,6 +4,7 @@ import type { Value } from "@genui/lang";
 import { InTableContext } from "../host";
 import { Icon } from "../icons";
 import { RenderNode, register } from "../render";
+import { useItemFeedback } from "./feedback";
 import { cn, display, finiteNumber, formatNumber, isNode, isObject, list, optionalText, text, tone, type Props, type Tone } from "../values";
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -14,12 +15,13 @@ export function Table({ props }: { props: Props }) {
   const columns = list(props.columns).map(display);
   const rows = list(props.rows);
   const source = optionalText(props.source);
+  const fb = useItemFeedback({ comments: props.comments === true, editable: false });
   const numeric = columns.map((_, c) => rows.length > 0 && rows.every((r) => { const v = list(r)[c]; return typeof v === "number" || v === null || v === undefined; }));
   return (
     <div class="g-col" style={{ gap: "6px" }}>
       <div class="g-tablewrap">
         <table class="g-table">
-          <thead><tr>{columns.map((c, i) => <th key={i} class={cn(numeric[i] && "num")}>{c}</th>)}</tr></thead>
+          <thead><tr>{columns.map((c, i) => <th key={i} class={cn(numeric[i] && "num")}>{c}</th>)}{fb.enabled ? <th aria-label="Comments" /> : null}</tr></thead>
           <InTableContext.Provider value={true}>
             <tbody>
               {rows.map((row, r) => (
@@ -27,6 +29,7 @@ export function Table({ props }: { props: Props }) {
                   {(Array.isArray(row) ? row : isObject(row) ? columns.map((c) => (row as Fields)[c] as Value) : [row]).map((cell, i) => (
                     <td key={i} class={cn(numeric[i] && "num")}>{isNode(cell) ? <RenderNode node={cell} /> : typeof cell === "number" ? formatNumber(cell) : display(cell)}</td>
                   ))}
+                  {fb.enabled ? <td>{fb.controls(r, `row ${r + 1}` + (Array.isArray(row) && !isNode(row[0]) && row[0] !== undefined ? ` (${display(row[0] as Value)})` : ""), {})}</td> : null}
                 </tr>
               ))}
             </tbody>
@@ -60,10 +63,13 @@ export function Progress({ props }: { props: Props }) {
 
 export function Steps({ props }: { props: Props }) {
   const items = list(props.items);
+  const fb = useItemFeedback({ comments: props.comments === true, editable: props.editable === true });
   return (
     <ol class="g-steps">
       {items.map((item, i) => {
-        const f = fields(item);
+        const raw = fields(item);
+        const original = { title: text(raw.title), ...(optionalText(raw.detail) ? { detail: text(raw.detail) } : {}) };
+        const f: Fields = { ...raw, ...fb.fields(i, original) };
         const s = f.status === "done" || f.status === "current" || f.status === "blocked" ? f.status : "todo";
         const detail = optionalText(f.detail);
         return (
@@ -72,6 +78,7 @@ export function Steps({ props }: { props: Props }) {
             <div class="g-grow">
               <div class="g-steptitle">{text(f.title)}{s === "blocked" ? <span class="g-small t-bad" style={{ marginLeft: "8px" }}>Blocked</span> : null}</div>
               {detail ? <div class="g-small g-dim">{detail}</div> : null}
+              {fb.controls(i, `step ${i + 1} (${original.title})`, original)}
             </div>
           </li>
         );
