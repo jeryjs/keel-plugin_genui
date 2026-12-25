@@ -37,3 +37,4 @@ group(() => import("./widgets"), "Timer Quiz Flashcards Walkthrough");
 group(() => import("./dev"), "Tests Json Logs StackTrace Findings Coverage Dependencies Pipeline Benchmark Waterfall Treemap");
 group(() => import("./manage"), "Board Roadmap Status Plan Decision Estimate");
 group(() => import("./evidence"), "Acceptance Compare Transcript Provenance");
+group(() => import("./project"), "Changes Commits PullRequest Environments Threads");

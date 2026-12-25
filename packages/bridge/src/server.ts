@@ -65,6 +65,38 @@ const TOOLS: Record<string, Tool> = {
     const current = lines.find((line) => line.startsWith("*"))?.slice(1).trim() ?? null;
     return { current, branches: lines.map((line) => line.replace(/^\*?\s*/, "")) };
   },
+  // Project cards (Changes, Commits, PullRequest, Environments). Keel's host runs commands
+  // through bash only, so each op builds a fixed argv and admits caller operands (ref, paths,
+  // limit) only after a strict allowlist check: nothing a shell would interpret gets through.
+  "git.changes": async (host, args) => {
+    const target = optStr(args, "target") ?? "uncommitted";
+    const paths = Array.isArray(args.paths) ? args.paths.map((p) => safeOperand(p, "path")) : [];
+    const range = target === "uncommitted" ? ["HEAD"] : [safeOperand(target, "target") + "...HEAD"];
+    const tail = paths.length > 0 ? ["--", ...paths] : [];
+    const numstat = await git(host, ["diff", "--no-color", "--numstat", ...range, ...tail]);
+    const names = await git(host, ["diff", "--no-color", "--name-status", ...range, ...tail]);
+    const untracked = target === "uncommitted" ? await git(host, ["ls-files", "--others", "--exclude-standard", ...tail]) : "";
+    return { target, files: changedFiles(numstat, names, untracked) };
+  },
+  "git.commits": async (host, args) => {
+    const limit = typeof args.limit === "number" && Number.isInteger(args.limit) ? Math.min(200, Math.max(1, args.limit)) : 20;
+    const out = await git(host, ["log", "-n", String(limit), "--no-color", "--date=iso-strict", "--pretty=format:%H%x1f%an%x1f%ad%x1f%s"]);
+    return out.split("\n").filter((l) => l.includes("\x1f")).map((l) => {
+      const [sha = "", author = "", date = "", subject = ""] = l.split("\x1f");
+      return { sha, author, date, subject };
+    });
+  },
+  "git.pr": async (host) => {
+    const fields = "number,title,state,url,isDraft,headRefName,baseRefName,additions,deletions,changedFiles,reviewDecision,author,statusCheckRollup";
+    const result = await host.bash(["gh", "pr", "view", "--json", fields].join(" "), { timeoutMs: SHELL_TIMEOUT_MS });
+    if (!result.ok) return { available: false, reason: result.output.trim().split("\n").pop() || result.error || "gh pr view failed" };
+    try {
+      return { available: true, pr: JSON.parse(result.output) as unknown };
+    } catch {
+      return { available: false, reason: "gh pr view did not return JSON" };
+    }
+  },
+  "git.environments": async (host) => worktrees(await git(host, ["worktree", "list", "--porcelain"])),
   http: async (host, args) => {
     const url = str(args, "url");
     if (!/^https?:\/\//i.test(url)) throw new Error("http: url must start with http:// or https://");
@@ -196,6 +228,40 @@ export function cap(data: unknown, limit = MAX_RESULT_CHARS): ResponseBody {
 
 async function git(host: BridgeHost, argv: readonly string[]): Promise<string> {
   return (await TOOLS.shell!(host, { cmd: ["git", ...argv].join(" ") })) as string;
+}
+
+/** A ref or path a git op may pass on: word characters, dots, slashes, @, +, -; never a leading dash. */
+function safeOperand(value: unknown, what: string): string {
+  if (typeof value !== "string" || !/^[\w.\/@+-]{1,200}$/.test(value) || value.startsWith("-") || value.includes("..")) throw new Error(`git: unsupported ${what} ${JSON.stringify(value)}`);
+  return value;
+}
+
+/** `git diff --numstat` + `--name-status` (+ untracked names) as one row per file. */
+export function changedFiles(numstat: string, names: string, untracked: string): { path: string; status: string; additions: number | null; deletions: number | null }[] {
+  const status = new Map<string, string>();
+  for (const line of names.split("\n")) {
+    const [code = "", ...rest] = line.split("\t");
+    if (code !== "" && rest.length > 0) status.set(rest[rest.length - 1]!, code[0]!);
+  }
+  const rows = numstat.split("\n").flatMap((line) => {
+    const [a, d, ...rest] = line.split("\t");
+    if (a === undefined || d === undefined || rest.length === 0) return [];
+    const path = rest.join("\t").replace(/^.*\{(.*) => (.*)\}(.*)$/, (_m, _from: string, to: string, end: string) => to + end).replace(/^.* => /, "");
+    return [{ path, status: status.get(path) ?? "M", additions: a === "-" ? null : Number(a), deletions: d === "-" ? null : Number(d) }];
+  });
+  for (const path of untracked.split("\n").map((l) => l.trim()).filter(Boolean)) rows.push({ path, status: "?", additions: null, deletions: null });
+  return rows;
+}
+
+/** `git worktree list --porcelain` as {path, head, branch, detached, bare}. */
+export function worktrees(out: string): { path: string; head: string | null; branch: string | null; detached: boolean; bare: boolean }[] {
+  return out.split(/\n\s*\n/).flatMap((block) => {
+    const lines = block.split("\n").map((l) => l.trim());
+    const path = lines.find((l) => l.startsWith("worktree "))?.slice(9);
+    if (path === undefined) return [];
+    const branch = lines.find((l) => l.startsWith("branch "))?.slice(7).replace(/^refs\/heads\//, "") ?? null;
+    return [{ path, head: lines.find((l) => l.startsWith("HEAD "))?.slice(5) ?? null, branch, detached: lines.includes("detached"), bare: lines.includes("bare") }];
+  });
 }
 
 /** host.scm returns {ok:false, error} instead of throwing. */

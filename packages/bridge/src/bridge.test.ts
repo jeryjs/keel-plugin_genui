@@ -75,6 +75,26 @@ describe("server dispatcher", () => {
     expect(branch).toMatchObject({ data: { current: "main", branches: ["dev", "main"] } });
   });
 
+  it("answers the project git ops with fixed argv and refuses unsafe operands", async () => {
+    const host = fakeHost({ bash: vi.fn(async (cmd: string) => ({ ok: true, output: cmd.includes("--numstat") ? "3\t1\tsrc/a.ts\n-\t-\tlogo.png" : cmd.includes("--name-status") ? "M\tsrc/a.ts\nA\tlogo.png" : cmd.includes("ls-files") ? "new.md\n" : "" })) });
+    const changes = await handle(host, req({ op: "query", tool: "git.changes", args: { paths: ["src"] } }));
+    expect(changes).toMatchObject({ ok: true, data: { files: [{ path: "src/a.ts", status: "M", additions: 3 }, { path: "logo.png", status: "A", additions: null }, { path: "new.md", status: "?" }] } });
+    expect(host.bash).toHaveBeenCalledWith("git diff --no-color --numstat HEAD -- src", expect.anything());
+    await handle(host, req({ op: "query", tool: "git.changes", args: { target: "origin/main" } }));
+    expect(host.bash).toHaveBeenCalledWith("git diff --no-color --numstat origin/main...HEAD", expect.anything());
+    for (const bad of ["main; rm -rf ~", "-o", "$(id)", "a..b", "a b"]) {
+      expect(await handle(host, req({ op: "query", tool: "git.changes", args: { target: bad } }))).toMatchObject({ ok: false });
+      expect(await handle(host, req({ op: "query", tool: "git.changes", args: { paths: [bad] } }))).toMatchObject({ ok: false });
+    }
+    const log = fakeHost({ bash: vi.fn(async () => ({ ok: true, output: "abc\x1fJery\x1f2026-12-25T10:00:00+01:00\x1ffeat: x" })) });
+    expect(await handle(log, req({ op: "query", tool: "git.commits", args: { limit: 5 } }))).toMatchObject({ data: [{ sha: "abc", author: "Jery", subject: "feat: x" }] });
+    expect(log.bash).toHaveBeenCalledWith(expect.stringMatching(/^git log -n 5 /), expect.anything());
+    const nogh = fakeHost({ bash: vi.fn(async () => ({ ok: false, output: "no pull requests found", exitCode: 1 })) });
+    expect(await handle(nogh, req({ op: "query", tool: "git.pr", args: {} }))).toMatchObject({ ok: true, data: { available: false, reason: "no pull requests found" } });
+    const wt = fakeHost({ bash: vi.fn(async () => ({ ok: true, output: "worktree /r\nHEAD abc\nbranch refs/heads/main\n\nworktree /r2\nHEAD def\ndetached\n" })) });
+    expect(await handle(wt, req({ op: "query", tool: "git.environments", args: {} }))).toMatchObject({ data: [{ path: "/r", branch: "main" }, { path: "/r2", detached: true, branch: null }] });
+  });
+
   it("fetches http and parses JSON by content type", async () => {
     const host = fakeHost();
     expect(await handle(host, req({ op: "query", tool: "http", args: { url: "https://x/json" } }))).toMatchObject({ data: { hi: true } });
