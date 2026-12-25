@@ -42,7 +42,7 @@ function checkPrompt() {
   return false;
 }
 
-/** entry.mjs ≤ 150 KB minified; prints every client file's size. True when over budget. */
+/** Everything loaded on first render (entry + its static chunks) ≤ 150 KB minified. True when over budget. */
 function checkBundle() {
   const BUDGET = 150 * 1024;
   const root = "plugin/client";
@@ -55,7 +55,8 @@ function checkBundle() {
   // What a page loads before any lazy part: entry plus the chunks it imports statically.
   const shared = [...readFileSync(join(root, "entry.mjs"), "utf8").matchAll(/from"\.\/(chunks\/[^"]+)"/g)].map((m) => statSync(join(root, m[1])).size);
   console.log(`bundle: eager total (entry + ${shared.length} shared)  ${kb(entry + shared.reduce((a, b) => a + b, 0))}`);
-  if (entry > BUDGET) { console.error(`bundle: entry.mjs ${kb(entry)} exceeds ${kb(BUDGET)}`); return true; }
+  const eager = entry + shared.reduce((a, b) => a + b, 0);
+  if (eager > BUDGET) { console.error(`bundle: first load ${kb(eager)} exceeds ${kb(BUDGET)}`); return true; }
   return false;
 }
 

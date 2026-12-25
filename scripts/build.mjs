@@ -1,5 +1,8 @@
 import { build } from "esbuild";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+// Chunk names are content-hashed, so start from an empty client dir or stale chunks pile up.
+rmSync("plugin/client", { recursive: true, force: true });
 
 /** `virtual:gallery`: gallery/*.ui embedded in the server bundle for ui_examples. */
 const galleryPlugin = {
@@ -15,7 +18,7 @@ const galleryPlugin = {
 
 const common = { bundle: true, format: "esm", target: "es2023", logLevel: "info", legalComments: "none" };
 
-await Promise.all([
+const [client] = await Promise.all([
   build({
     ...common,
     entryPoints: { entry: "plugin-src/client.ts" },
@@ -33,3 +36,7 @@ await Promise.all([
   }),
   build({ ...common, entryPoints: { index: "plugin-src/server.ts" }, outdir: "plugin", platform: "node", plugins: [galleryPlugin], outExtension: { ".js": ".mjs" } }),
 ]);
+
+// Bundle composition for size work (git-ignored, never shipped).
+mkdirSync(".tsbuild", { recursive: true });
+writeFileSync(".tsbuild/client-meta.json", JSON.stringify(client.metafile));
