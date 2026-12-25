@@ -1,0 +1,7 @@
+$q = ""
+users = Query("list_users", {search: $q}, [])
+Card("Users", [
+  Input($q, label: "Search"),
+  users.status == "error" ? Callout("Couldn't load users: " + users.error, tone: "bad") : null,
+  Table(["name", "email"], users)
+])

@@ -1,0 +1,6 @@
+me = Query("current_user", {}, {id: null, name: "…"})
+issues = Query("list_issues", {assignee: me.data.id}, [])
+Card("My issues", [
+  Text("Signed in as " + me.data.name),
+  Table(["title", "state"], issues)
+])

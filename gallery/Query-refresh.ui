@@ -1,0 +1,6 @@
+health = Query("service_health", {service: "api"}, {up: 0, total: 0}, 30)
+Card("API health", [
+  Row([Metric("Up", health.data.up), Metric("Total", health.data.total)]),
+  Text("Status: " + health.status),
+  Button("Refresh now", Run(health))
+])

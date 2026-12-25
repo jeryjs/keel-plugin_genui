@@ -1,0 +1,10 @@
+$title = ""
+tickets = Query("list_tickets", {}, [])
+create = Mutation("create_ticket", {title: $title})
+Card("New ticket", [
+  Input($title, label: "Title"),
+  Button("Create", Do([Run(create), Run(tickets), Reset($title)])),
+  create.status == "error" ? Callout("Not created: " + create.error, tone: "bad") : null,
+  create.status == "success" ? Badge("Created", tone: "good") : null,
+  Table(["title", "status"], tickets.data)
+])
