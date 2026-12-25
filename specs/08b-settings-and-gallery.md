@@ -30,5 +30,8 @@ Gallery + playground, built from the same `virtual:gallery` data the server alre
 - Lazy chunk: page code must not count toward the renderer's first-load budget.
 - Fully keyboard-navigable; uses Keel theme vars.
 
+## Live testing surface
+From this phase on, live checks render cards on the Plugin page (Keel mounts it with the real theme and bridge), never by injecting elements into the chat page. The page gets a test hook: `#gallery/<Component>` and `#playground` deep links so agent-browser can open a specific example directly.
+
 ## Gates
 typecheck, test, build, verify (first load ≤ 150 KB, prompt ≤ 4k). Live: toggle each setting in Keel's Settings tab and observe the effect; open the Plugin page; screenshots reviewed.
