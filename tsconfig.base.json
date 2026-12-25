@@ -25,6 +25,9 @@
       "@genui/catalog": [
         "./packages/catalog/src/index.ts"
       ],
+      "@genui/ui": [
+        "./packages/ui/src/index.tsx"
+      ],
       "@genui/bridge": [
         "./packages/bridge/src/index.ts"
       ],

@@ -1,0 +1,6 @@
+Coverage({
+  total: {lines: {total: 412, covered: 349, skipped: 0, pct: 84.7}, statements: {total: 448, covered: 371, skipped: 0, pct: 82.8}, functions: {total: 61, covered: 52, skipped: 0, pct: 85.2}, branches: {total: 133, covered: 97, skipped: 0, pct: 72.9}},
+  "src/cart.ts": {lines: {total: 120, covered: 118, skipped: 0, pct: 98.3}, statements: {total: 131, covered: 128, skipped: 0, pct: 97.7}, functions: {total: 18, covered: 18, skipped: 0, pct: 100}, branches: {total: 34, covered: 31, skipped: 0, pct: 91.2}},
+  "src/checkout.ts": {lines: {total: 168, covered: 131, skipped: 0, pct: 78}, statements: {total: 180, covered: 139, skipped: 0, pct: 77.2}, functions: {total: 24, covered: 20, skipped: 0, pct: 83.3}, branches: {total: 61, covered: 41, skipped: 0, pct: 67.2}},
+  "src/pricing/coupons.ts": {lines: {total: 124, covered: 100, skipped: 0, pct: 80.6}, statements: {total: 137, covered: 104, skipped: 0, pct: 75.9}, functions: {total: 19, covered: 14, skipped: 0, pct: 73.7}, branches: {total: 38, covered: 25, skipped: 0, pct: 65.8}}
+})
