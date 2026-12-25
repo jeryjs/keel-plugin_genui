@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./three/*": "./src/three/*.ts",
+    "./strict": "./src/strict.ts"
   },
   "dependencies": {
-    "@genui/lang": "*"
+    "@genui/lang": "*",
+    "@shaderfrog/glsl-parser": "^7.0.1"
   }
 }

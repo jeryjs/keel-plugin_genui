@@ -1,6 +1,7 @@
 // The agent tools (spec 06): ui_check and ui_examples. Pure functions over a
 // BridgeHost and the gallery, so tests drive them with fakes.
-import { compile, COMPONENTS, componentSignature, type ComponentName } from "@genui/catalog";
+import { COMPONENTS, componentSignature, type ComponentName } from "@genui/catalog";
+import { compile } from "@genui/catalog/strict";
 import { cap, isReadOnly, readFor, runTool, type BridgeHost } from "@genui/bridge/server";
 import { errorText } from "@genui/bridge";
 import {

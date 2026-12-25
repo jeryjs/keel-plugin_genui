@@ -103,6 +103,7 @@ export function display(value: unknown): string {
   }
 }
 
-const PALETTE = ["var(--g-accent)", "#8b5cf6", "#14b8a6", "#f59e0b", "#ec4899", "#64748b", "#22c55e", "#ef4444"];
+export const ACCENT = "var(--g-accent)";
+export const PALETTE = ["var(--g-accent)", "#8b5cf6", "#14b8a6", "#f59e0b", "#ec4899", "#64748b", "#22c55e", "#ef4444"];
 /** Series colour shared by charts and segmented bars. */
 export const seriesColor = (i: number) => PALETTE[i % PALETTE.length] ?? "var(--g-accent)";

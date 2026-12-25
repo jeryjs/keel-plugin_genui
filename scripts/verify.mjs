@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 const dir = process.argv[2] ?? "gallery";
 const out = await build({
   stdin: {
-    contents: 'export { compile, alwaysOnText } from "@genui/catalog"; export { evaluate, initialState, probeInteractions, formatDiagnostics } from "@genui/lang";',
+    contents: 'export { alwaysOnText } from "@genui/catalog"; export { compile } from "@genui/catalog/strict"; export { evaluate, initialState, probeInteractions, formatDiagnostics } from "@genui/lang";',
     resolveDir: process.cwd(),
     loader: "ts",
   },

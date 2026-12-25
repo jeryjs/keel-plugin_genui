@@ -3,13 +3,14 @@
 import { compile as compileWith, compileStreaming as compileStreamingWith, type Catalog } from "@genui/lang";
 import { COMPONENTS } from "./catalog";
 
+
 export * from "./catalog";
 export { formMessage } from "./form";
 
 /** Components whose strings are prose the reader reads, so a half-written one shows while streaming (upstream streaming.ts PROSE_CALLS). */
 export const PROSE_CALLS: ReadonlySet<string> = new Set(["Card","Details","Tabs","Text","Callout","Metric","Badge","KeyValue","List","Table","Steps","Timeline","Code","Walkthrough","Quiz","Flashcards","Findings"]);
 
-/** The catalog as the compiler sees it. Hooks for Snippet, Scene and Shader arrive with those components (phases 7/8). */
+/** The catalog as the compiler sees it. Scene/Shader prop checks live in ./strict (server) and the 3d chunk, keeping the eager bundle small. */
 export const CATALOG: Catalog = {
   components: new Map(Object.entries(COMPONENTS)),
   proseCalls: PROSE_CALLS,
