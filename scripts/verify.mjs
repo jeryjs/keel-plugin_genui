@@ -2,7 +2,7 @@
 // evaluate at its initial state and survive the probe sweep with no diagnostics.
 // The TS catalog is bundled in memory with esbuild, so no extra deps or build step.
 import { build } from "esbuild";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = process.argv[2] ?? "gallery";
@@ -25,7 +25,25 @@ for (const file of files) {
   if (problems) { failed++; console.error(`✗ ${file}\n${problems.replace(/^/gm, "    ")}`); }
 }
 console.log(`verify: ${files.length - failed}/${files.length} gallery examples clean`);
-process.exit(failed === 0 && files.length > 0 ? 0 : 1);
+const overBudget = checkBundle();
+process.exit(failed === 0 && files.length > 0 && !overBudget ? 0 : 1);
+
+/** entry.mjs ≤ 150 KB minified; prints every client file's size. True when over budget. */
+function checkBundle() {
+  const BUDGET = 150 * 1024;
+  const root = "plugin/client";
+  if (!existsSync(join(root, "entry.mjs"))) { console.error("bundle: plugin/client/entry.mjs missing (run npm run build)"); return true; }
+  const kb = (n) => (n / 1024).toFixed(1) + " KB";
+  for (const file of readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".mjs")).sort()) {
+    console.log(`bundle: ${file.replace(/\\/g, "/").padEnd(32)} ${kb(statSync(join(root, file)).size)}`);
+  }
+  const entry = statSync(join(root, "entry.mjs")).size;
+  // What a page loads before any lazy part: entry plus the chunks it imports statically.
+  const shared = [...readFileSync(join(root, "entry.mjs"), "utf8").matchAll(/from"\.\/(chunks\/[^"]+)"/g)].map((m) => statSync(join(root, m[1])).size);
+  console.log(`bundle: eager total (entry + ${shared.length} shared)  ${kb(entry + shared.reduce((a, b) => a + b, 0))}`);
+  if (entry > BUDGET) { console.error(`bundle: entry.mjs ${kb(entry)} exceeds ${kb(BUDGET)}`); return true; }
+  return false;
+}
 
 function check(source) {
   const { program, diagnostics } = compile(source);

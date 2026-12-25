@@ -5,8 +5,11 @@ const common = { bundle: true, format: "esm", target: "es2023", logLevel: "info"
 await Promise.all([
   build({
     ...common,
-    entryPoints: { "client/entry": "plugin-src/client.ts" },
-    outdir: "plugin",
+    entryPoints: { entry: "plugin-src/client.ts" },
+    // Lazy parts (dynamic import) become hashed chunks next to entry.mjs and load relative to it.
+    outdir: "plugin/client",
+    splitting: true,
+    chunkNames: "chunks/[name]-[hash]",
     platform: "browser",
     minify: true,
     jsx: "automatic",

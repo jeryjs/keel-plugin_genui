@@ -3,7 +3,6 @@
 // radar funnel heatmap histogram box. Series: numbers, or {name: numbers |
 // {values, tone}}.
 import type { Value } from "@genui/lang";
-import { register } from "../render";
 import { display, finiteNumber, formatNumber, isNode, isObject, list, optionalText, text, tone, type Props } from "../values";
 import { seriesColor } from "./data";
 
@@ -220,4 +219,3 @@ export function Chart({ props }: { props: Props }) {
   );
 }
 
-register({ Chart });
