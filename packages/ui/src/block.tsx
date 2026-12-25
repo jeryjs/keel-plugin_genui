@@ -200,6 +200,9 @@ export interface RenderContext {
  * while streaming, and on remount. State lives in the block store, so a new
  * element picks up where the last one left off.
  */
+/** Keel's reasoning containers: the inline panel and the tool inspector's thinking view. */
+export const REASONING = ".thinking, .thinking-body, .tool-inspector-thinking-container, .pi-we-inspector-thinking-text";
+
 export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapter = browserAdapter()): HTMLElement {
   const el = document.createElement("div");
   el.className = BLOCK_CLASS;
@@ -218,6 +221,11 @@ export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapte
     );
   draw(fallback, false);
   resolveKeyAfterMount(el, (key) => {
+    // Reasoning is a draft the model thinks aloud in: show the source, run nothing (no state, no queries).
+    if (el.closest(REASONING) !== null) {
+      render(<pre class="g-pre">{code}</pre>, mount);
+      return;
+    }
     const final = key ?? fallback;
     const record = migrateBlock(fallback, final);
     draw(final, true);
