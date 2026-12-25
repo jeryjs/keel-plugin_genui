@@ -35,3 +35,4 @@ const group = (load: () => Promise<Record<string, unknown>>, names: string) =>
   register(Object.fromEntries(names.split(" ").map((name) => [name, lazyRenderer(() => load().then((m) => m[name] as Renderer))])));
 group(() => import("./widgets"), "Timer Quiz Flashcards Walkthrough");
 group(() => import("./dev"), "Tests Json Logs StackTrace Findings Coverage Dependencies Pipeline Benchmark Waterfall Treemap");
+group(() => import("./manage"), "Board Roadmap Status Plan Decision Estimate");
