@@ -2,4 +2,4 @@
 
 Status: [ ] spec  [ ] plan  [ ] code  [ ] verify  [ ] close
 
-Send → host.prompt(active conversation); Queue/Comment/Other → composer insertion; answered blocks fold choices (supersession).
+Send → host.prompt on the active conversation; Queue/Comment/Other → composer draft; answer sheet per message; answered blocks fold their choices.

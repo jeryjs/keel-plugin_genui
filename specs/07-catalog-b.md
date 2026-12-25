@@ -2,4 +2,4 @@
 
 Status: [ ] spec  [ ] plan  [ ] code  [ ] verify  [ ] close
 
-Port Dev/Project/Manage/Evidence components; Project components read git via server RPC (no shell injection: execFile with fixed argv).
+Dev/Project/Manage/Evidence components plus their domain parsers (junit, coverage, findings, logs, stack traces, benchmarks…). Project components read git through bridge RPC using execFile with fixed argv.
