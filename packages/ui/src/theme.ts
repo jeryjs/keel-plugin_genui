@@ -149,6 +149,7 @@ textarea.g-input{resize:vertical}
 .g-funnel{display:flex;flex-direction:column;gap:2px;font-size:12px}.g-funnel>div{height:14px;border-radius:3px}
 .g-heatmap{display:grid;gap:2px;align-items:center;font-size:11px}.g-hcell{display:block;height:18px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:host([data-motion=off]) *{animation:none!important;transition:none!important}
 /* Tone classes last so they win over base colors at equal specificity. */
 .t-good{color:var(--g-good)}.t-warn{color:var(--g-warn)}.t-bad{color:var(--g-bad)}.t-info{color:var(--g-info)}
 `;

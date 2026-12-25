@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' } }));
+import plugin, { agentTools, commands, GALLERY_NOTICE, syncTools, teachText, type Host } from "./server";
+import { galleryData } from "./page-data";
+
+function fakeHost(settings: Record<string, unknown> = {}) {
+  const registered = new Map<string, unknown>();
+  const cmds: unknown[] = [];
+  let changed: () => void = () => {};
+  const prompt = vi.fn(async () => ({ ok: true }));
+  const host = {
+    bash: vi.fn(), fs: {} as never, scm: {} as never, fetch: vi.fn() as never,
+    getSettings: () => settings,
+    onSettingsChanged: (f: () => void) => ((changed = f), () => {}),
+    getActiveConversation: (o?: { clientId?: string }) => (o?.clientId === "c1" ? { conversationId: "conv" } : null),
+    prompt,
+    log: () => {}, onMessage: () => () => {}, sendTo: () => {}, broadcast: vi.fn(),
+    registerAgentTool: (t: { name: string }) => (registered.set(t.name, t), () => registered.delete(t.name)),
+    registerCommand: (c: unknown) => (cmds.push(c), () => {}),
+  } as unknown as Host;
+  return { host, registered, cmds, prompt, settings, fire: () => changed() };
+}
+
+describe("instructions setting", () => {
+  it("always carries the reference on ui_check, command registers bare tools, off none", () => {
+    const h = fakeHost().host;
+    expect(agentTools(h, "always")[0]!.promptGuidelines?.[0]).toMatch(/```ui/);
+    const bare = agentTools(h, "command");
+    expect(bare.map((t) => t.name)).toEqual(["ui_check", "ui_examples"]);
+    expect(bare.every((t) => t.promptGuidelines === undefined)).toBe(true);
+    expect(agentTools(h, "off")).toEqual([]);
+  });
+  it("re-registers live when the setting changes", () => {
+    const f = fakeHost({ instructions: "always" });
+    const dispose = plugin.activate(f.host);
+    expect([...f.registered.keys()]).toEqual(["ui_check", "ui_examples"]);
+    f.settings.instructions = "off";
+    f.fire();
+    expect(f.registered.size).toBe(0);
+    f.settings.instructions = "command";
+    f.fire();
+    expect((f.registered.get("ui_check") as { promptGuidelines?: unknown }).promptGuidelines).toBeUndefined();
+    dispose();
+    expect(f.registered.size).toBe(0);
+  });
+  it("syncTools does nothing when the mode is unchanged", () => {
+    const f = fakeHost();
+    const spy = vi.spyOn(f.host, "registerAgentTool");
+    const s = syncTools(f.host);
+    s.sync();
+    s.sync();
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("commands", () => {
+  it("/genui sends the reference plus the prompt into the active chat", async () => {
+    const f = fakeHost();
+    const genui = commands(f.host).find((c) => c.name === "genui")!;
+    await genui.run("show disk usage", { clientId: "c1" });
+    expect(f.prompt).toHaveBeenCalledWith("conv", { text: teachText("show disk usage") });
+    expect(teachText("show disk usage")).toMatch(/```ui[\s\S]*show disk usage$/);
+    await expect(genui.run("", { clientId: "nobody" })).rejects.toThrow(/Open a chat/);
+  });
+  it("/genui-gallery says where the page is", () => {
+    const g = commands(fakeHost().host).find((c) => c.name === "genui-gallery")!;
+    expect(g.run("", {})).toBe(GALLERY_NOTICE);
+  });
+  it("activate registers both commands", () => {
+    const f = fakeHost();
+    plugin.activate(f.host)();
+    expect(f.cmds.map((c) => (c as { name: string }).name)).toEqual(["genui", "genui-gallery"]);
+  });
+});
+
+describe("gallery data", () => {
+  it("groups components with signatures and their examples", () => {
+    const d = galleryData({ "Map": "Map()", "Map-tour": "x", "Hello": "Text()", "Query-chain": "q" }, { counter: "<html>" });
+    const map = d.components.find((c) => c.name === "Map")!;
+    expect(map.group).toBe("Media");
+    expect(map.examples).toEqual(["Map", "Map-tour"]);
+    expect(map.signature).toMatch(/^Map\(/);
+    expect(d.components.find((c) => c.name === "Card")!.examples).toEqual(["Hello"]);
+    expect(d.components.find((c) => c.name === "Query")!.examples).toEqual(["Query-chain"]);
+    expect(d.components.find((c) => c.name === "App")!.examples).toEqual(["app:counter"]);
+    expect(d.examples["app:counter"]).toBe("<html>");
+    expect(d.groups[0]).toBe("Layout");
+    expect(d.groups.at(-1)).toBe("App");
+  });
+});

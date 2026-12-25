@@ -6,6 +6,7 @@ import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { HostAdapter } from "../host";
 import { blockRecord } from "../store";
+import { uiSettings } from "../settings";
 import { APP_SANDBOX, appDocument, blockedNote, parseAppMessage, themeCss } from "./document";
 
 const CSS = `
@@ -32,7 +33,7 @@ function AppFrame({ html, storeKey, host, theme }: { html: string; storeKey: str
   const [errors, setErrors] = useState<string[]>([]);
   const [note, setNote] = useState<string | null>(null);
   // srcdoc is built once per run; storage writes don't rebuild (they'd reload the app).
-  const doc = useMemo(() => appDocument(html, { storage: record.appStorage ?? {}, standalone: false, theme }), [html]);
+  const doc = useMemo(() => appDocument(html, { storage: record.appStorage ?? {}, standalone: false, theme, network: uiSettings().appNetwork, still: !uiSettings().animations }), [html]);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (frame.current === null || event.source !== frame.current.contentWindow) return;
@@ -54,7 +55,7 @@ function AppFrame({ html, storeKey, host, theme }: { html: string; storeKey: str
     return () => removeEventListener("message", onMessage);
   }, [storeKey, host]);
   const download = () => {
-    const file = appDocument(html, { storage: blockRecord(storeKey).appStorage ?? {}, standalone: true, theme });
+    const file = appDocument(html, { storage: blockRecord(storeKey).appStorage ?? {}, standalone: true, theme, network: uiSettings().appNetwork });
     const url = URL.createObjectURL(new Blob([file], { type: "text/html" }));
     const a = document.createElement("a");
     a.href = url;

@@ -7,6 +7,8 @@ export const APP_STORAGE_CAP = 256 * 1024;
 export const MAX_ANSWER_LENGTH = 2000;
 export const APP_SANDBOX = "allow-scripts";
 export const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'";
+/** The CSP with the App network setting on: https fetches and images, nothing else changes. */
+export const CSP_NETWORK = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https:; font-src data: https:; media-src data: blob: https:; connect-src https:; form-action 'none'";
 
 /** App variable → Keel theme variables tried in order. */
 const THEME: ReadonlyArray<readonly [string, ...string[]]> = [
@@ -69,7 +71,7 @@ addEventListener("submit",function(e){e.preventDefault();},true);
 function mark(){gesture=true;setTimeout(function(){gesture=false;},0);}
 addEventListener("click",mark,true);addEventListener("keydown",mark,true);
 addEventListener("keydown",function(e){if(e.key==="Escape"&&!e.defaultPrevented)post({type:"escape"});});
-window.genui={reducedMotion:matchMedia("(prefers-reduced-motion: reduce)").matches,
+window.genui={reducedMotion:config.still||matchMedia("(prefers-reduced-motion: reduce)").matches,
 answer:function(text){if(standalone)return false;if(!gesture){refuse("answer");return false;}post({type:"answer",text:String(text)});return true;}};
 })();`;
 
@@ -79,12 +81,16 @@ export interface AppConfig {
   readonly storage: Readonly<Record<string, string>>;
   readonly standalone: boolean;
   readonly theme: string;
+  /** App network setting: https allowed (CSP_NETWORK). */
+  readonly network?: boolean;
+  /** Animations setting off: genui.reducedMotion is true. */
+  readonly still?: boolean;
 }
 
 /** The full srcdoc: head first (CSP before anything else), then the model's HTML as written. */
 export function appDocument(html: string, config: AppConfig): string {
-  const settings = escapeScript(JSON.stringify({ storage: config.storage, standalone: config.standalone }));
-  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><meta name="viewport" content="width=device-width,initial-scale=1">`
+  const settings = escapeScript(JSON.stringify({ storage: config.storage, standalone: config.standalone, still: config.still === true }));
+  const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${config.network === true ? CSP_NETWORK : CSP}"><meta name="viewport" content="width=device-width,initial-scale=1">`
     + `<style>${BASE}</style><style id="genui-theme">${config.theme.replace(/<\//g, "<\\/")}</style>`
     + `<script>var config=${settings};${BOOT}</script>`;
   const body = html.replace(/^\s*<!doctype[^>]*>/i, "");

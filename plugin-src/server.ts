@@ -1,10 +1,14 @@
-// Keel server entry: answers block requests (queries, mutations, file reads, Send)
-// over the plugin message channel, and registers the agent tools ui_check and
-// ui_examples, whose promptGuidelines carry the always-on ```ui reference.
+// Keel server entry: answers block requests (queries, mutations, file reads,
+// Send) and Plugin-page requests over the plugin message channel; registers
+// ui_check and ui_examples per the `instructions` setting (always: carrying
+// the ```ui reference; command: bare, /genui teaches a chat; off: none) and
+// the /genui and /genui-gallery commands.
 import { serveBridge, type BridgeHost } from "@genui/bridge/server";
+import { settingsOf, type InstructionMode } from "@genui/bridge";
 import { referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
 import gallery from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
+import { galleryData, type GalleryData } from "./page-data";
 
 interface AgentTool {
   name: string;
@@ -14,38 +18,119 @@ interface AgentTool {
   execute(callId: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
 }
 
-type Host = BridgeHost & {
+interface Command {
+  name: string;
+  description?: string;
+  argumentHint?: string;
+  run(args: string, ctx: { clientId?: string }): unknown;
+}
+
+export type Host = BridgeHost & {
   log(level: "info" | "error", ...args: unknown[]): void;
   onMessage(handler: (payload: unknown, from?: string) => void): () => void;
   sendTo(clientId: string, payload: unknown): void;
   broadcast(payload: unknown): void;
   registerAgentTool(tool: AgentTool): () => void;
+  registerCommand?(cmd: Command): () => void;
+  steer?(conversationId: string, text: string): Promise<{ ok: boolean; error?: string }>;
+  notify?(level: "info" | "warning" | "error", text: string): void;
 };
 
 const result = (r: ToolResult) => ({ content: [{ type: "text", text: r.text }], isError: r.isError });
 
-export default {
-  activate(host: Host) {
-    const stop = serveBridge(host);
-    const offCheck = host.registerAgentTool({
+/** The agent tools for a mode; `always` carries the reference on ui_check. Empty for `off`. */
+export function agentTools(host: Host, mode: InstructionMode): AgentTool[] {
+  if (mode === "off") return [];
+  return [
+    {
       name: "ui_check",
       description: UI_CHECK_DESCRIPTION,
       parameters: { type: "object", properties: { spec: { type: "string", description: "The ```ui block's body, or an ```app block's HTML" } }, required: ["spec"] },
       // Keel joins entries with spaces; one entry keeps the reference's newlines.
-      promptGuidelines: [referenceText()],
+      ...(mode === "always" ? { promptGuidelines: [referenceText()] } : {}),
       execute: async (_id, params) => result(await checkSpec(host, typeof params.spec === "string" ? params.spec : "")),
-    });
-    const offExamples = host.registerAgentTool({
+    },
+    {
       name: "ui_examples",
       description: UI_EXAMPLES_DESCRIPTION,
       parameters: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Component or group names" } }, required: ["names"] },
       execute: async (_id, params) => result(examples(Array.isArray(params.names) ? params.names.map(String) : [], gallery)),
+    },
+  ];
+}
+
+/** The message /genui sends: the reference, then the user's prompt when given. */
+export function teachText(prompt: string): string {
+  const ask = prompt.trim();
+  const tail = ask === "" ? "Reply briefly that you'll use ```ui blocks from now on." : ask;
+  return `For the rest of this conversation, use the inline UI language below.\n\n${referenceText()}\n\n---\n${tail}`;
+}
+
+export const GALLERY_NOTICE = "Generative UI gallery: open Settings → Plugins → Generative UI → Plugin page. Deep links: #gallery/<Component>, #playground.";
+
+/** Keeps the agent tools registered to match the instructions setting. Returns teardown. */
+export function syncTools(host: Host): { sync(): void; stop(): void } {
+  let mode: InstructionMode | null = null;
+  let offs: Array<() => void> = [];
+  const stop = () => {
+    for (const off of offs) off();
+    offs = [];
+  };
+  return {
+    sync() {
+      const next = settingsOf(host).instructions;
+      if (next === mode) return;
+      stop();
+      mode = next;
+      offs = agentTools(host, next).map((tool) => host.registerAgentTool(tool));
+    },
+    stop() {
+      stop();
+      mode = null;
+    },
+  };
+}
+
+export function commands(host: Host): Command[] {
+  return [
+    {
+      name: "genui",
+      description: "Teach this chat the ```ui card language, then send the prompt if given",
+      argumentHint: "[prompt]",
+      run: async (args, ctx) => {
+        const conversation = host.getActiveConversation(ctx.clientId ? { clientId: ctx.clientId } : undefined) as { conversationId?: unknown } | null;
+        const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;
+        if (id === null) throw new Error("Open a chat first, then run /genui");
+        const sent = await host.prompt(id, { text: teachText(args) });
+        if (!sent.ok) throw new Error(sent.error ?? "Couldn't send to this chat");
+        return "";
+      },
+    },
+    {
+      name: "genui-gallery",
+      description: "Where to find the Generative UI gallery and playground",
+      run: () => GALLERY_NOTICE,
+    },
+  ];
+}
+
+export default {
+  activate(host: Host) {
+    let data: GalleryData | null = null;
+    const stopBridge = serveBridge(host, {
+      gallery: () => (data ??= galleryData(gallery)),
+      check: async (spec) => checkSpec(host, spec),
     });
+    const tools = syncTools(host);
+    tools.sync();
+    const offSettings = host.onSettingsChanged?.(() => tools.sync()) ?? (() => {});
+    const offCommands = commands(host).map((cmd) => host.registerCommand?.(cmd) ?? (() => {}));
     host.log("info", "genui active");
     return () => {
-      offCheck();
-      offExamples();
-      stop();
+      offSettings();
+      for (const off of offCommands) off();
+      tools.stop();
+      stopBridge();
       host.log("info", "genui stopped");
     };
   },

@@ -2,7 +2,7 @@
 // sender's active conversation), Queue into the composer draft, Diagram with
 // Keel's own mermaid, Query/Mutation/Load through the bridge. No Keel patches.
 import { bridgeFor, type BridgeContext } from "@genui/bridge/client";
-import { browserAdapter, type HostAdapter } from "@genui/ui";
+import { browserAdapter, setUiSettings, type HostAdapter } from "@genui/ui";
 
 interface WebUiHost {
   compose?(input: { text?: string }): boolean;
@@ -20,6 +20,7 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   let adapter = ADAPTERS.get(id);
   if (adapter !== undefined) return adapter;
   const bridge = bridgeFor(ctx);
+  if (bridge !== null) syncSettings(bridge);
   adapter = browserAdapter({
     data: bridge,
     send: async (text) => {
@@ -42,6 +43,19 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   });
   ADAPTERS.set(id, adapter);
   return adapter;
+}
+
+const SYNCED = new WeakSet<object>();
+
+/** Keeps the UI settings equal to the server's effective ones: one fetch, then pushes. */
+export function syncSettings(bridge: { settings(): Promise<unknown>; onSettings(listener: (s: unknown) => void): () => void }): void {
+  if (SYNCED.has(bridge)) return;
+  SYNCED.add(bridge);
+  const apply = (s: unknown) => {
+    if (typeof s === "object" && s !== null) setUiSettings(s as Record<string, unknown>);
+  };
+  bridge.onSettings(apply);
+  bridge.settings().then(apply, () => {});
 }
 
 /** Drafts `text` into Keel's composer and presses its Send button; false when either is missing. */

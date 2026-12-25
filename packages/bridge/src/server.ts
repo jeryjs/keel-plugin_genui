@@ -1,7 +1,8 @@
 // Server side: answers bridge requests with a fixed set of host-native tools.
 // Every failure becomes an error reply; nothing throws across the wire.
 import { createWebLookups, type WebLookups } from "./web";
-import { errorText, isRequest, MAX_RESULT_CHARS, NS, VERSION, type Request, type Response, type ResponseBody } from "./protocol";
+import { errorText, isRequest, MAX_RESULT_CHARS, NS, VERSION, type Push, type Request, type Response, type ResponseBody } from "./protocol";
+import { cardToolRefusal, settingsOf } from "./settings";
 
 /** The slice of Keel's PluginHost the bridge uses (keel-agent plugin-sdk). */
 export interface BridgeHost {
@@ -24,6 +25,7 @@ export interface BridgeHost {
   }>;
   /** Keel's declarative settings (manifest.settings); absent in tests and previews. */
   getSettings?(): Record<string, unknown>;
+  onSettingsChanged?(handler: (values: Record<string, unknown>) => void): () => void;
   getActiveConversation(options?: { clientId?: string }): unknown;
   prompt(conversationId: string, req: { text: string }): Promise<{ ok: boolean; error?: string }>;
 }
@@ -167,6 +169,17 @@ export function isReadOnly(tool: string, args: Args): boolean {
   return false;
 }
 
+/** Throws when the cardTools setting refuses `name` for a card. */
+export function assertCardTool(host: BridgeHost, name: string, args: Args): void {
+  const refusal = cardToolRefusal(settingsOf(host).cardTools, name, isReadOnly(name, args));
+  if (refusal !== null) throw new Error(refusal);
+}
+
+/** The reply size cap in characters, from the maxResultKb setting. */
+export function resultLimit(host: BridgeHost): number {
+  return settingsOf(host).maxResultKb * 1024;
+}
+
 /** Runs one bridge tool by name (the same path a block's Query/Mutation takes). */
 export async function runTool(host: BridgeHost, name: string, args: Args): Promise<unknown> {
   const tool = TOOLS[name];
@@ -181,11 +194,19 @@ export async function readFor(host: BridgeHost, path: string, raw: boolean): Pro
 }
 
 /** Handles one client message; null when it isn't a bridge request (other traffic). */
-export async function handle(host: BridgeHost, message: unknown, clientId?: string): Promise<Response | null> {
+/** Plugin-page requests the bridge forwards to the plugin (gallery data, ui_check); absent ones are refused. */
+export interface PageOps {
+  gallery?(): unknown;
+  check?(spec: string): Promise<unknown>;
+}
+
+export async function handle(host: BridgeHost, message: unknown, clientId?: string, page: PageOps = {}): Promise<Response | null> {
   if (!isRequest(message)) return null;
   let body: ResponseBody;
   try {
-    body = cap(await dispatch(host, message, clientId));
+    const data = await dispatch(host, message, clientId, page);
+    // Page data (gallery, settings, check reports) is ours, not a card result: no cap.
+    body = message.op === "gallery" || message.op === "settings" || message.op === "check" ? { ok: true, data: data ?? null } : cap(data, resultLimit(host));
   } catch (error) {
     body = { ok: false, error: errorText(error) };
   }
@@ -196,21 +217,33 @@ export async function handle(host: BridgeHost, message: unknown, clientId?: stri
  * Wires the bridge to host.onMessage: replies go to the sending client only
  * (onClientMessage hides the client id, which Send needs). Returns unsubscribe.
  */
-export function serveBridge(host: BridgeHost & { onMessage(handler: (payload: unknown, from?: string) => void): () => void; sendTo(clientId: string, payload: unknown): void; broadcast(payload: unknown): void }): () => void {
-  return host.onMessage((payload, from) => {
-    void handle(host, payload, from).then((reply) => {
+export function serveBridge(host: BridgeHost & { onMessage(handler: (payload: unknown, from?: string) => void): () => void; sendTo(clientId: string, payload: unknown): void; broadcast(payload: unknown): void }, page: PageOps = {}): () => void {
+  const off = host.onMessage((payload, from) => {
+    void handle(host, payload, from, page).then((reply) => {
       if (reply === null) return;
       if (from) host.sendTo(from, reply);
       else host.broadcast(reply);
     });
   });
+  // Every open page learns new effective settings without asking.
+  const offSettings = host.onSettingsChanged?.(() => host.broadcast(settingsPush(host))) ?? (() => {});
+  return () => {
+    off();
+    offSettings();
+  };
 }
 
-async function dispatch(host: BridgeHost, request: Request, clientId: string | undefined): Promise<unknown> {
+/** The push message carrying `host`'s effective settings. */
+export function settingsPush(host: BridgeHost): Push {
+  return { ns: NS, v: VERSION, push: "settings", data: settingsOf(host) };
+}
+
+async function dispatch(host: BridgeHost, request: Request, clientId: string | undefined, page: PageOps): Promise<unknown> {
   switch (request.op) {
     case "query":
     case "mutate": {
       const args = typeof request.args === "object" && request.args !== null && !Array.isArray(request.args) ? (request.args as Args) : {};
+      assertCardTool(host, request.tool, args);
       return runTool(host, request.tool, args);
     }
     case "read":
@@ -223,6 +256,14 @@ async function dispatch(host: BridgeHost, request: Request, clientId: string | u
       if (!result.ok) throw new Error(result.error ?? "Couldn't send");
       return null;
     }
+    case "settings":
+      return settingsOf(host);
+    case "gallery":
+      if (!page.gallery) throw new Error("No gallery here");
+      return page.gallery();
+    case "check":
+      if (!page.check) throw new Error("No checker here");
+      return page.check(request.spec);
   }
 }
 

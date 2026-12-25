@@ -3,7 +3,7 @@
 import { COMPONENTS, componentSignature, type ComponentName } from "@genui/catalog";
 import { compile } from "@genui/catalog/strict";
 import { checkApp, looksLikeApp } from "./app-lint";
-import { cap, isReadOnly, readFor, runTool, type BridgeHost } from "@genui/bridge/server";
+import { assertCardTool, cap, isReadOnly, readFor, resultLimit, runTool, type BridgeHost } from "@genui/bridge/server";
 import { errorText } from "@genui/bridge";
 import {
   collectLoads, dataKey, didYouMean, evaluate, formatDiagnostics, initialState, probeInteractions, sourceArgs,
@@ -52,13 +52,20 @@ export async function checkSpec(host: BridgeHost, spec: string): Promise<ToolRes
       }
       const plain = typeof args.value === "object" && args.value !== null && !Array.isArray(args.value) ? (args.value as Record<string, unknown>) : {};
       progressed = true;
+      try {
+        assertCardTool(host, s.tool, plain);
+      } catch (error) {
+        sources[s.name] = { status: "error", error: errorText(error) };
+        problems.push(`Query ${s.name} (${s.tool}): ${errorText(error)}`);
+        continue;
+      }
       if (!isReadOnly(s.tool, plain)) {
         sources[s.name] = { status: "idle", error: null };
         lines.push(`Query ${s.name}: ${s.tool} has side effects, not run here; its default was used`);
         continue;
       }
       try {
-        const result = cap(await runTool(host, s.tool, plain));
+        const result = cap(await runTool(host, s.tool, plain), resultLimit(host));
         sources[s.name] = result.ok ? { status: "success", data: result.data as Value, error: null } : { status: "error", error: result.error };
         if (!result.ok) problems.push(`Query ${s.name} (${s.tool}): ${result.error}`);
         else lines.push(`Query ${s.name} (${s.tool}): ok, ${preview(result.data)}`);

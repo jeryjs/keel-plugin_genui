@@ -10,6 +10,7 @@ import { isAction } from "./values";
 import { RenderNodes } from "./render";
 import { BLOCK_CLASS, blockRecord, fallbackKey, migrateBlock, notify, resolveKeyAfterMount, type BlockRecord } from "./store";
 import { CSS } from "./theme";
+import { trackMotion } from "./settings";
 import "./components";
 
 /** How long a broken block must stay unchanged before its diagnostics show (the reply may still be writing it). */
@@ -206,6 +207,7 @@ export const REASONING = ".thinking, .thinking-body, .tool-inspector-thinking-co
 export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapter = browserAdapter()): HTMLElement {
   const el = document.createElement("div");
   el.className = BLOCK_CLASS;
+  trackMotion(el);
   const fallback = fallbackKey(code);
   const early = blockRecord(fallback);
   if (early.height !== null) el.style.minHeight = early.height + "px";

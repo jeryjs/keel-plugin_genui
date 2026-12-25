@@ -2,7 +2,7 @@
 // file reads Load/Snippet need and Send. One instance per plugin id, shared
 // by every block, so a page holds one listener and one id sequence.
 import type { AbortSignalLike, DataHost, LoadedData, Value } from "@genui/lang";
-import { isResponse, NS, TIMEOUT_MS, VERSION, type RequestBody, type Response } from "./protocol";
+import { isPush, isResponse, NS, TIMEOUT_MS, VERSION, type RequestBody, type Response } from "./protocol";
 
 /** Keel's renderer ctx, as far as the bridge needs it. */
 export interface BridgeContext {
@@ -30,6 +30,7 @@ export class BridgeClient implements DataHost {
   private seq = 0;
   private readonly timeoutMs: number;
   private readonly unsubscribe: () => void;
+  private readonly pushListeners = new Set<(settings: unknown) => void>();
 
   constructor(
     private readonly post: (payload: unknown) => void,
@@ -60,6 +61,17 @@ export class BridgeClient implements DataHost {
   /** Sends text as the user's next message in this client's active conversation. */
   async send(text: string): Promise<void> {
     await this.request({ op: "send", text });
+  }
+
+  /** The server's effective settings now (op "settings"). */
+  settings(): Promise<unknown> {
+    return this.request({ op: "settings" });
+  }
+
+  /** Calls `listener` with new effective settings whenever the server pushes them. Returns unsubscribe. */
+  onSettings(listener: (settings: unknown) => void): () => void {
+    this.pushListeners.add(listener);
+    return () => void this.pushListeners.delete(listener);
   }
 
   /** Requests in flight. */
@@ -96,6 +108,10 @@ export class BridgeClient implements DataHost {
   }
 
   private receive(payload: unknown): void {
+    if (isPush(payload)) {
+      for (const listener of [...this.pushListeners]) listener(payload.data);
+      return;
+    }
     if (!isResponse(payload)) return;
     const entry = this.pending.get(payload.id);
     if (entry === undefined) return; // aborted, timed out, or another tab's reply

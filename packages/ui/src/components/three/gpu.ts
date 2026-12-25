@@ -4,7 +4,7 @@
 //
 // Browsers cap WebGL contexts per page (Chrome at 16, then the oldest is lost)
 // and a long thread can hold many scenes. A component holds a context only
-// while it is near the viewport and among the MAX_ACTIVE most recently seen;
+// while it is near the viewport and among the maxActive() most recently seen;
 // otherwise it drops the context and shows the last frame it drew as an
 // image, at the same size, so the conversation never moves.
 import type { RefObject } from "preact";
@@ -12,9 +12,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ACCENT } from "../../values";
 import { PALETTE } from "../../values";
 import { reducedMotion, useAnimationsOff } from "./motion";
+import { onUiSettings, uiSettings } from "../../settings";
 
-/** GPU components holding a context at once. */
-const MAX_ACTIVE = 6;
+/** GPU components holding a context at once: the Live 3D views setting (default 6). */
+const maxActive = (): number => uiSettings().liveContexts;
 /** How far outside the viewport a component keeps (or takes) its context. */
 const NEAR_MARGIN = "600px 0px";
 
@@ -25,11 +26,12 @@ interface Slot {
 }
 
 const slots = new Set<Slot>();
+onUiSettings(() => rebalance());
 
-/** Grants contexts to the MAX_ACTIVE near slots seen most recently; revokes the rest. */
+/** Grants contexts to the maxActive() near slots seen most recently; revokes the rest. */
 function rebalance(): void {
   const near = [...slots].filter((slot) => slot.near).sort((a, b) => b.lastSeen - a.lastSeen);
-  const granted = new Set(near.slice(0, MAX_ACTIVE));
+  const granted = new Set(near.slice(0, maxActive()));
   for (const slot of slots) slot.setActive(granted.has(slot));
 }
 

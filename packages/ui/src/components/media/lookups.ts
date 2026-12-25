@@ -74,4 +74,4 @@ export function usePhotoUrl(data: BlockData | null, url: string | null): Lookup<
   return useLookup<string>(data, "web.image", url === null ? null : { url });
 }
 
-export const reducedMotion = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+export { motionOff as reducedMotion } from "../../settings";

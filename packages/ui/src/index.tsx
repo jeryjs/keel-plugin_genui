@@ -4,3 +4,4 @@ export { blockRecord, clearBlocks, fallbackKey, mountedKey, MAX_BLOCKS } from ".
 export { registered } from "./render";
 export { Markdown } from "./markdown";
 export { renderApp } from "./app";
+export { DEFAULT_UI_SETTINGS, onUiSettings, setUiSettings, trackMotion, uiSettings, type UiSettings } from "./settings";

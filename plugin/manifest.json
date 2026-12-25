@@ -25,12 +25,104 @@
   "agentToolsDefaultOn": true,
   "settings": [
     {
+      "key": "instructions",
+      "type": "select",
+      "label": "Instructions",
+      "default": "always",
+      "options": [
+        {
+          "value": "always",
+          "label": "Always (every chat knows ```ui)",
+          "labelEn": "Always (every chat knows ```ui)"
+        },
+        {
+          "value": "command",
+          "label": "On command (/genui teaches a chat)",
+          "labelEn": "On command (/genui teaches a chat)"
+        },
+        {
+          "value": "off",
+          "label": "Off (no agent tools; blocks still render)",
+          "labelEn": "Off (no agent tools; blocks still render)"
+        }
+      ],
+      "hint": "How agents learn the ```ui card language. Always: the reference rides on ui_check's prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: ui_check/ui_examples are removed.",
+      "labelEn": "Instructions",
+      "hintEn": "How agents learn the ```ui card language. Always: the reference rides on ui_check's prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: ui_check/ui_examples are removed."
+    },
+    {
+      "key": "cardTools",
+      "type": "select",
+      "label": "Card tools",
+      "default": "all",
+      "options": [
+        {
+          "value": "all",
+          "label": "All",
+          "labelEn": "All"
+        },
+        {
+          "value": "read",
+          "label": "Read-only (no shell, file writes or non-GET http)",
+          "labelEn": "Read-only (no shell, file writes or non-GET http)"
+        },
+        {
+          "value": "off",
+          "label": "Off (cards can't call tools)",
+          "labelEn": "Off (cards can't call tools)"
+        }
+      ],
+      "hint": "Which tools a card's Query/Mutation may call through this Keel server. Enforced on the server.",
+      "labelEn": "Card tools",
+      "hintEn": "Which tools a card's Query/Mutation may call through this Keel server. Enforced on the server."
+    },
+    {
       "key": "webLookups",
       "type": "boolean",
       "label": "Web lookups",
       "labelEn": "Web lookups",
       "default": true,
       "description": "Lets cards fetch from the web through this Keel server: ImageSearch/Gallery search Wikimedia Commons, Map looks up place names on Photon (photon.komoot.io), loads OpenStreetMap tiles and Wikipedia lead photos. Only search words and place names are sent. Off: nothing is fetched and those cards say so."
+    },
+    {
+      "key": "appNetwork",
+      "type": "boolean",
+      "label": "App network",
+      "default": false,
+      "hint": "Lets ```app iframes fetch and load images over https. Off: apps have no network at all.",
+      "labelEn": "App network",
+      "hintEn": "Lets ```app iframes fetch and load images over https. Off: apps have no network at all."
+    },
+    {
+      "key": "animations",
+      "type": "boolean",
+      "label": "Animations",
+      "default": true,
+      "hint": "Off: no entrance or motion effects; Scene and Shader show a still frame. The system's reduced-motion setting always applies too.",
+      "labelEn": "Animations",
+      "hintEn": "Off: no entrance or motion effects; Scene and Shader show a still frame. The system's reduced-motion setting always applies too."
+    },
+    {
+      "key": "maxResultKb",
+      "type": "number",
+      "label": "Max tool result (KB)",
+      "default": 512,
+      "min": 64,
+      "max": 4096,
+      "hint": "Largest result a card's tool call returns; bigger text and lists are cut.",
+      "labelEn": "Max tool result (KB)",
+      "hintEn": "Largest result a card's tool call returns; bigger text and lists are cut."
+    },
+    {
+      "key": "liveContexts",
+      "type": "number",
+      "label": "Live 3D views",
+      "default": 6,
+      "min": 1,
+      "max": 12,
+      "hint": "How many Scene/Shader cards keep a live WebGL context at once; the rest show their last frame.",
+      "labelEn": "Live 3D views",
+      "hintEn": "How many Scene/Shader cards keep a live WebGL context at once; the rest show their last frame."
     }
   ]
 }
