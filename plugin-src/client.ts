@@ -1,3 +1,3 @@
-import { renderBlock } from "@genui/ui";
+import { renderBlock, type RenderContext } from "@genui/ui";
 
-export default { renderers: { ui: (code: string) => renderBlock(code) } };
+export default { renderers: { ui: (code: string, ctx?: RenderContext) => renderBlock(code, ctx) } };
