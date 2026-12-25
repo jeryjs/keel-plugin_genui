@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserAdapter } from "./host";
-import { renderBlock, SETTLE_MS } from "./block";
+import { REASONING, renderBlock, SETTLE_MS } from "./block";
 import { clearBlocks } from "./store";
 
 beforeEach(() => {
@@ -65,5 +65,18 @@ describe("renderBlock", () => {
     (root.querySelector("button") as HTMLButtonElement).click();
     await tick();
     expect(send).toHaveBeenCalledWith("go now");
+  });
+});
+
+describe("reasoning", () => {
+  it.each(REASONING.split(",").map((s) => s.trim().slice(1)))("shows a block inside .%s as plain source", async (cls) => {
+    document.body.innerHTML = `<div data-msg-id="m1"><div class="${cls}"><div id="slot"></div></div></div>`;
+    const code = 'Text("thinking probe")';
+    const el = renderBlock(code, undefined, browserAdapter());
+    document.getElementById("slot")!.replaceChildren(el);
+    await tick();
+    const root = el.shadowRoot!;
+    expect(root.querySelector("pre.g-pre")?.textContent).toBe(code);
+    expect(root.querySelector(".g-diag")).toBeNull();
   });
 });

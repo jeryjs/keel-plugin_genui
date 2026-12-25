@@ -201,8 +201,8 @@ export interface RenderContext {
  * while streaming, and on remount. State lives in the block store, so a new
  * element picks up where the last one left off.
  */
-/** Keel's reasoning containers: the inline panel and the tool inspector's thinking view. */
-export const REASONING = ".thinking, .thinking-body, .tool-inspector-thinking-container, .pi-we-inspector-thinking-text";
+/** Keel's reasoning containers: the inline panel, the tool inspector's thinking view and the thinking log inspector. */
+export const REASONING = ".thinking, .thinking-body, .tool-inspector-thinking-container, .pi-we-inspector-thinking-text, .thinking-inspector-content, .thinking-markdown";
 
 export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapter = browserAdapter()): HTMLElement {
   const el = document.createElement("div");
