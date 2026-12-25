@@ -73,7 +73,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g-grow{flex:1;min-width:0}
 .g-entity{display:flex;gap:12px;align-items:flex-start}
 .g-entity img{width:64px;height:64px;object-fit:cover;border-radius:8px}
-.g-chips{display:flex;flex-wrap:wrap;gap:6px}
+.g-chips{display:flex;flex-wrap:wrap;gap:6px}.g-picked{cursor:default;border-color:var(--g-accent);color:var(--g-accent)}
 .g-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g-border);border-radius:999px;padding:2px 10px;font-size:12px;background:var(--g-bg);cursor:pointer;color:var(--g-text)}
 .g-err{color:var(--g-bad);font-size:12px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g-diag{font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;color:var(--g-bad);background:var(--g-elev);border-radius:var(--g-r);padding:8px 10px;white-space:pre-wrap;margin:0}

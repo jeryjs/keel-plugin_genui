@@ -1,0 +1,86 @@
+// The Keel HostAdapter: Send through the server bridge (host.prompt on the
+// sender's active conversation), Queue into the composer draft, Diagram with
+// Keel's own mermaid, Query/Mutation/Load through the bridge. No Keel patches.
+import { bridgeFor, type BridgeContext } from "@genui/bridge/client";
+import { browserAdapter, type HostAdapter } from "@genui/ui";
+
+interface WebUiHost {
+  compose?(input: { text?: string }): boolean;
+}
+
+function webUiHost(): WebUiHost | null {
+  return ((globalThis as { __piWebUiHost?: WebUiHost }).__piWebUiHost ?? null);
+}
+
+const ADAPTERS = new Map<string, HostAdapter>();
+
+/** One adapter per plugin id, sharing the one bridge client. */
+export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
+  const id = ctx?.pluginId ?? "";
+  let adapter = ADAPTERS.get(id);
+  if (adapter !== undefined) return adapter;
+  const bridge = bridgeFor(ctx);
+  adapter = browserAdapter({
+    data: bridge,
+    send: async (text) => {
+      if (bridge === null) throw new Error("Not connected to Keel");
+      await bridge.send(text);
+    },
+    // Keel's compose appends to the draft on a new line, so queued answers stack.
+    queue: (text) => {
+      if (!webUiHost()?.compose?.({ text })) throw new Error("No composer to queue into");
+    },
+    mermaid: renderMermaid,
+    notify: (message, kind) => (kind === "error" ? console.warn("[genui]", message) : undefined),
+  });
+  ADAPTERS.set(id, adapter);
+  return adapter;
+}
+
+interface Mermaid {
+  initialize(config: Record<string, unknown>): void;
+  render(id: string, source: string): Promise<{ svg: string }>;
+}
+
+let mermaid: Promise<Mermaid> | null = null;
+let renders = 0;
+
+/**
+ * Keel's mermaid chunk is content-hashed per release. Its main bundle (always
+ * loaded) holds the literal import("./mermaid.core-<hash>.js"), so read that
+ * script (from the HTTP cache), find the path and import it relative to it.
+ * Resource timing would only list it after Keel itself drew a diagram.
+ */
+export async function resolveMermaidUrl(sources: readonly string[] = moduleScripts(), fetcher: typeof fetch = fetch): Promise<string> {
+  const scripts = sources.filter((src) => /\/assets\/index-[^/]+\.js$/.test(src));
+  for (const src of scripts) {
+    const body = await (await fetcher(src)).text();
+    const hit = /["'`](\.\/mermaid\.core-[\w-]+\.js)["'`]/.exec(body);
+    if (hit?.[1]) return new URL(hit[1], src).href;
+  }
+  throw new Error("Keel's mermaid not found");
+}
+
+function moduleScripts(): string[] {
+  return [...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')].map((s) => s.src);
+}
+
+function loadMermaid(): Promise<Mermaid> {
+  mermaid ??= resolveMermaidUrl()
+    .then((url) => import(/* @vite-ignore */ url) as Promise<{ default: Mermaid }>)
+    .then((mod) => mod.default);
+  mermaid.catch(() => (mermaid = null));
+  return mermaid;
+}
+
+async function renderMermaid(source: string): Promise<string | null> {
+  try {
+    const api = await loadMermaid();
+    const dark = document.documentElement.dataset.theme !== "light" && matchMedia?.("(prefers-color-scheme: dark)").matches !== false;
+    api.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "base" });
+    const { svg } = await api.render("genui-mermaid-" + ++renders, source);
+    return svg;
+  } catch {
+    return null;
+  }
+}

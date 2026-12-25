@@ -1,41 +1,41 @@
-// Runs actions for a block: Set locally, everything else through the host.
-import type { Value } from "@genui/lang";
+// Actions the data runtime does not own (Send, Queue, Copy, OpenUrl) go to
+// the host here; Set, Reset, Run and Do run in lang's DataRuntime, so there
+// is one action path. Returning false counts as a failure inside Do.
+import type { Action, ForwardAction } from "@genui/lang";
 import type { HostAdapter } from "./host";
-import { isAction, isObject } from "./values";
 
-export async function runActions(host: HostAdapter, setValue: (name: string, value: Value) => void, list: readonly unknown[]): Promise<void> {
-  for (const action of list) {
-    if (!isAction(action)) continue;
+export function forwardTo(host: HostAdapter, answer: (text: string) => Promise<void>): ForwardAction {
+  return async (action: Action) => {
     const a = action as unknown as Record<string, unknown>;
     try {
       switch (a.type) {
-        case "set":
-          setValue(String(a.name), a.value as Value);
-          break;
         case "send":
-          await host.send(String(a.text));
-          break;
+          await answer(String(a.text));
+          return true;
         case "queue":
           await host.queue(String(a.text));
-          break;
-        case "copy":
-          host.notify((await host.copy(String(a.text))) ? "Copied" : "Couldn't copy", "info");
-          break;
+          return true;
+        case "copy": {
+          const ok = await host.copy(String(a.text));
+          host.notify(ok ? "Copied" : "Couldn't copy", ok ? "info" : "error");
+          return ok;
+        }
         case "openUrl": {
           const url = String(a.url);
-          if (/^https?:\/\//i.test(url)) host.openUrl(url);
-          else host.notify("Only http(s) links open: " + url, "error");
-          break;
+          if (/^https?:\/\//i.test(url)) {
+            host.openUrl(url);
+            return true;
+          }
+          host.notify("Only http(s) links open: " + url, "error");
+          return false;
         }
-        case "do":
-          if (Array.isArray(a.actions)) await runActions(host, setValue, a.actions);
-          break;
         default:
-          // run/reset (phase 2/4) go to the bridge when it is wired.
-          if (host.rpc !== null && isObject(a)) await host.rpc("action", a);
+          host.notify("Unsupported action: " + String(a.type), "error");
+          return false;
       }
     } catch (cause) {
       host.notify(cause instanceof Error ? cause.message : String(cause), "error");
+      return false;
     }
-  }
+  };
 }

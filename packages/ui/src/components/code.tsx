@@ -4,7 +4,7 @@
 // (HostAdapter.mermaid) and otherwise shows the source and its details list.
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { useHost } from "../host";
+import { useHost, useRuntime } from "../host";
 import { Icon } from "../icons";
 import { Markdown } from "../markdown";
 import { RenderNodes, register } from "../render";
@@ -51,10 +51,13 @@ export function Code({ props }: { props: Props }) {
 /** Lines of a file the host read (props.text / props.lines once the bridge loads it); until then the path and range. */
 export function Snippet({ props }: { props: Props }) {
   const host = useHost();
+  const runtime = useRuntime();
   const path = text(props.path);
   const from = finiteNumber(props.from) ?? 1;
   const to = finiteNumber(props.to);
-  const body = optionalText(props.text) ?? (Array.isArray(props.lines) ? props.lines.map(text).join("\n") : null);
+  const file = runtime.file(path, true);
+  if (file !== undefined && !file.ok) return <p class="g-err">Couldn't read {path}: {file.error}</p>;
+  const body = optionalText(props.text) ?? (Array.isArray(props.lines) ? props.lines.map(text).join("\n") : null) ?? (file?.ok ? snippetLines(text(file.value), from, to) : null);
   const ext = /\.([a-z0-9]+)$/i.exec(path)?.[1] ?? null;
   return (
     <div class="g-codebox">
@@ -66,6 +69,17 @@ export function Snippet({ props }: { props: Props }) {
       )}
     </div>
   );
+}
+
+/** Lines Snippet shows at most (mirrors lang's MAX_SNIPPET_LINES). */
+const MAX_SNIPPET_LINES = 400;
+
+/** Lines from..to (1-based, inclusive) of a file's text, capped at MAX_SNIPPET_LINES. */
+export function snippetLines(content: string, from: number, to: number | null): string {
+  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  const first = Math.max(1, Math.floor(from));
+  const last = Math.min(lines.length, to === null ? lines.length : Math.floor(to), first + MAX_SNIPPET_LINES - 1);
+  return lines.slice(first - 1, last).join("\n");
 }
 
 export function Diff({ props }: { props: Props }) {

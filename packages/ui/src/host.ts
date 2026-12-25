@@ -3,7 +3,12 @@
 // in context. plugin-src/client.ts provides the Keel one; tests use a fake.
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
-import type { Value } from "@genui/lang";
+import type { DataHost, LoadedData, Value } from "@genui/lang";
+
+/** Query/Mutation calls plus the file reads Load and Snippet need (the plugin bridge). */
+export interface BlockData extends DataHost {
+  read(path: string, raw: boolean): Promise<LoadedData>;
+}
 
 export interface HostAdapter {
   /** Sends text as the user's next message (Send, a choice Button, FollowUps, Form). */
@@ -18,15 +23,15 @@ export interface HostAdapter {
   openFile: ((path: string, line?: number) => boolean | Promise<boolean>) | null;
   /** An <img> URL for a path or https URL, or null when it can't be shown. */
   imageUrl(src: string): string | null;
-  /** Generic request to the plugin server (phase 4 bridge). Null when not wired. */
-  rpc: ((method: string, params: unknown) => Promise<unknown>) | null;
+  /** Tool calls and file reads through the plugin server; null outside Keel (previews, tests). */
+  data: BlockData | null;
   /** Renders mermaid source to SVG markup with the host's mermaid; null/absent shows the source. */
   mermaid?: (source: string) => Promise<string | null>;
   /** A short user-facing notice (copy done, link refused, action failed). */
   notify(message: string, kind?: "info" | "error"): void;
 }
 
-/** A default adapter using only browser APIs; send/queue are no-ops until phase 5. */
+/** A default adapter using only browser APIs; send/queue are no-ops without a host. */
 export function browserAdapter(overrides: Partial<HostAdapter> = {}): HostAdapter {
   return {
     send: () => {},
@@ -44,7 +49,7 @@ export function browserAdapter(overrides: Partial<HostAdapter> = {}): HostAdapte
     },
     openFile: null,
     imageUrl: (src) => (/^(https?:|data:image\/)/i.test(src) ? src : null),
-    rpc: null,
+    data: null,
     notify: () => {},
     ...overrides,
   };
@@ -61,13 +66,19 @@ export interface UiRuntime {
   setValue(name: string, value: Value): void;
   /** The latest value of a $state, including changes not rendered yet (two clicks in one frame). */
   getValue(name: string): Value | undefined;
-  /** Runs actions in order; failures are reported via notify, never thrown. */
+  /** Runs actions in order (stops at the first failure); failures are reported via notify, never thrown. */
   run(actions: readonly unknown[]): Promise<void>;
+  /** Sends a choice's text as the user's answer and records it, so the block folds its choices. */
+  answer(text: string): Promise<void>;
+  /** Answers this block sent; empty until it sent one. */
+  sent: readonly string[];
+  /** A file Load/Snippet read (raw for Snippet); undefined while loading. */
+  file(path: string, raw: boolean): LoadedData | undefined;
   /** Stable key of this block (msgId:fence or a fallback hash). */
   blockKey: string;
 }
 
-export const RuntimeContext = createContext<UiRuntime>({ setValue: () => {}, getValue: () => undefined, run: async () => {}, blockKey: "" });
+export const RuntimeContext = createContext<UiRuntime>({ setValue: () => {}, getValue: () => undefined, run: async () => {}, answer: async () => {}, sent: [], file: () => undefined, blockKey: "" });
 
 export function useRuntime(): UiRuntime {
   return useContext(RuntimeContext);

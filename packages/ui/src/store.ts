@@ -14,13 +14,52 @@
 // previews) there is no message, so the key falls back to a hash of the
 // code's $state declarations: stable while the rest of the block streams in.
 // When the real key resolves, the fallback record migrates to it.
-import type { Value } from "@genui/lang";
+import type { DataRuntime, LoadedData, Value } from "@genui/lang";
 
 export interface BlockRecord {
-  /** $state values the user changed (keys without `$`). */
+  /** $state values the user changed (keys without `// Block store: per-block UI state that outlives the DOM element.
+//
+// Why module-level: Keel calls renderers.ui(code, ctx) again with a brand-new
+// element on every code change while a reply streams, and remounts rows when
+// they scroll back into view. Component state (useState) dies with each
+// element, so the values the user moved ($state) and the height the block
+// last settled at live here instead, keyed per block.
+//
+// Why msgId:fenceIndex: the renderer is not told which message or fence it
+// renders. After mount the element sits inside [data-msg-id], and its index
+// among that message's .genui-block elements identifies the fence; both are
+// stable across streaming re-invocations and remounts. Before mount (the
+// first render happens on a detached element) or outside a message (tests,
+// previews) there is no message, so the key falls back to a hash of the
+// code's $state declarations: stable while the rest of the block streams in.
+// When the real key resolves, the fallback record migrates to it.
+). */
   changed: Record<string, Value>;
   /** Height in px the block last settled at, to reserve on remount. */
   height: number | null;
+  /** Files Load/Snippet read, keyed by dataKey. Replaced (never mutated) when one arrives. */
+  data: ReadonlyMap<string, LoadedData>;
+  /** The block's data runtime and the complete code it runs; survives streaming re-invocations. */
+  live: { readonly code: string; readonly runtime: DataRuntime } | null;
+  /** Answers this block sent, in order (spec 05): its choices fold to these. */
+  sent: string[];
+  /** Mounted views to re-render when the record changes outside them. */
+  readonly listeners: Set<() => void>;
+}
+
+function newRecord(): BlockRecord {
+  return { changed: {}, height: null, data: new Map(), live: null, sent: [], listeners: new Set() };
+}
+
+/** Re-renders every view of the record. */
+export function notify(record: BlockRecord): void {
+  for (const listener of [...record.listeners]) listener();
+}
+
+function drop(record: BlockRecord): void {
+  record.live?.runtime.dispose();
+  record.live = null;
+  record.listeners.clear();
 }
 
 /** Most blocks a page keeps; the least recently used are dropped. */
@@ -32,7 +71,7 @@ const blocks = new Map<string, BlockRecord>();
 export function blockRecord(key: string): BlockRecord {
   let record = blocks.get(key);
   if (record === undefined) {
-    record = { changed: {}, height: null };
+    record = newRecord();
   } else {
     blocks.delete(key);
   }
@@ -40,7 +79,9 @@ export function blockRecord(key: string): BlockRecord {
   while (blocks.size > MAX_BLOCKS) {
     const oldest = blocks.keys().next().value;
     if (oldest === undefined) break;
+    const evicted = blocks.get(oldest);
     blocks.delete(oldest);
+    if (evicted !== undefined) drop(evicted);
   }
   return record;
 }
@@ -54,6 +95,7 @@ export function blockCount(): number {
 }
 
 export function clearBlocks(): void {
+  for (const record of blocks.values()) drop(record);
   blocks.clear();
 }
 
@@ -64,9 +106,11 @@ export function clearBlocks(): void {
 export function migrateBlock(from: string, to: string): BlockRecord {
   if (from === to) return blockRecord(to);
   const source = blocks.get(from);
-  if (source !== undefined && !blocks.has(to)) {
+  if (source !== undefined) {
     blocks.delete(from);
-    blocks.set(to, source);
+    // A remount finds its own record: the interim one is dropped with anything it started.
+    if (blocks.has(to)) drop(source);
+    else blocks.set(to, source);
   }
   return blockRecord(to);
 }

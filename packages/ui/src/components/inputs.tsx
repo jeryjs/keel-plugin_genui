@@ -308,12 +308,16 @@ export function Button({ props }: { props: Props }) {
   const icon = optionalText(props.icon);
   const label = text(props.label);
   const [busy, setBusy] = useState(false);
+  // A choice (no actions) folds once its block answered: the picked one stays, marked; the rest go.
+  if (run.length === 0 && runtime.sent.length > 0) {
+    return runtime.sent.includes(label) ? <span class="g-chip g-picked" aria-label={"Answered: " + label}><Icon name="check" size={12} />{label}</span> : null;
+  }
   return (
     <button type="button" class={cn("g-btn", "v-" + variant)} disabled={busy} onClick={async () => {
       setBusy(true);
       try {
         if (run.length > 0) await runtime.run(run);
-        else await host.send(label);
+        else await runtime.answer(label);
       } finally {
         setBusy(false);
       }
@@ -347,14 +351,14 @@ export function formAnswer(children: readonly Value[]): string {
 
 /** One labeled field per question; submitting sends the answers as the user's message. */
 export function Form({ props }: { props: Props }) {
-  const host = useHost();
+  const runtime = useRuntime();
   const key = useContext(NodeKeyContext);
   const children = nodes(props.children);
   const [sent, setSent] = useState(false);
   return (
     <form class="g-col" data-question={key} onSubmit={async (e) => {
       e.preventDefault();
-      await host.send(formAnswer(children));
+      await runtime.answer(formAnswer(children));
       setSent(true);
     }}>
       <RenderNodes nodes={children} />
@@ -364,12 +368,14 @@ export function Form({ props }: { props: Props }) {
 }
 
 export function FollowUps({ props }: { props: Props }) {
-  const host = useHost();
+  const runtime = useRuntime();
+  const answered = runtime.sent.length > 0;
   return (
     <div class="g-chips">
       {list(props.prompts).map((p, i) => {
         const t = isObject(p) ? text((p as Record<string, unknown>).text ?? (p as Record<string, unknown>).label) : display(p);
-        return <button key={i} type="button" class="g-chip" onClick={() => void host.send(t)}><Icon name="arrow-right" size={12} />{t}</button>;
+        if (answered) return runtime.sent.includes(t) ? <span key={i} class="g-chip g-picked"><Icon name="check" size={12} />{t}</span> : null;
+        return <button key={i} type="button" class="g-chip" onClick={() => void runtime.answer(t)}><Icon name="arrow-right" size={12} />{t}</button>;
       })}
     </div>
   );
