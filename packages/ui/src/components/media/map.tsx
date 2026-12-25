@@ -52,8 +52,11 @@ function useGeocoded(names: readonly (string | null)[], given: readonly (Located
 function MapTile({ z, x, y, left, top, size }: { z: number; x: number; y: number; left: number; top: number; size: number }) {
   const host = useHost();
   const tile = useLookup<string>(host.data, "web.tile", { z, x, y });
+  const style = { left: left + "px", top: top + "px", width: size + 0.5 + "px", height: size + 0.5 + "px" };
+  // A failed tile shows as a muted square with the error as its tooltip, so a broken map never looks merely empty.
+  if (tile.status === "missing") return <div class="m-tile m-tile-failed" style={style} title={tile.error} />;
   if (tile.status !== "ok") return null;
-  return <img class="m-tile" src={tile.value} alt="" draggable={false} style={{ left: left + "px", top: top + "px", width: size + 0.5 + "px", height: size + 0.5 + "px" }} />;
+  return <img class="m-tile" src={tile.value} alt="" draggable={false} style={style} />;
 }
 
 function PlacePhoto({ title }: { title: string }) {

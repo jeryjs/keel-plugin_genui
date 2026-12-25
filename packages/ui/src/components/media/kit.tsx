@@ -28,7 +28,7 @@ const CSS = `
 .m-rowt>span:last-child{color:var(--g-dim);font-size:12px}
 .m-map{position:relative;height:340px;overflow:hidden;border:1px solid var(--g-border);border-radius:10px;background:#dde3e8;touch-action:none;user-select:none;cursor:grab;outline:none}
 .m-map:focus-visible{box-shadow:0 0 0 2px var(--g-accent)}
-.m-map img.m-tile{position:absolute;max-width:none;pointer-events:none}
+.m-map img.m-tile{position:absolute;max-width:none;pointer-events:none}.m-map .m-tile-failed{position:absolute;background:var(--g-elev2);outline:1px dashed var(--g-border);outline-offset:-1px}
 .m-map svg{position:absolute;inset:0;pointer-events:none}
 .m-mark{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer;border:0;background:none;padding:0}
 .m-mark>b{min-width:24px;height:24px;padding:0 6px;border-radius:12px;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
