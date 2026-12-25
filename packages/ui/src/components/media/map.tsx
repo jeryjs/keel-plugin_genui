@@ -82,7 +82,10 @@ export function MapView({ props }: { props: Props }) {
   const at = (i: number): Located | null => given[i] ?? (looked.get(i)?.ok ? (looked.get(i) as { at: Located }).at : null);
   const known = order.filter((i) => at(i) !== null);
   const failed = order.filter((i) => looked.get(i)?.ok === false);
-  const off = failed.some((i) => (looked.get(i) as { off: boolean }).off) && known.length === 0;
+  const isOffAt = (i: number) => (looked.get(i) as { off: boolean }).off;
+  const skipped = failed.filter(isOffAt);
+  const missing = failed.filter((i) => !isOffAt(i));
+  const off = skipped.length > 0 && known.length === 0;
 
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -204,7 +207,8 @@ export function MapView({ props }: { props: Props }) {
           {sel.wiki ? <PlacePhoto title={sel.wiki} /> : null}
         </div>
       ) : null}
-      {failed.length > 0 ? <p class="m-off">Not found: {failed.map((i) => places[i]!.name).join(", ")}</p> : null}
+      {skipped.length > 0 ? <p class="m-off">Web lookups are off (Generative UI plugin settings), so these aren't placed: {skipped.map((i) => places[i]!.name).join(", ")}</p> : null}
+      {missing.length > 0 ? <p class="m-off">Not found: {missing.map((i) => places[i]!.name).join(", ")}</p> : null}
     </div>
   );
 }

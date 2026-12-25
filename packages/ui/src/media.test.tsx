@@ -72,6 +72,13 @@ describe("media group", () => {
       expect(root.textContent).toMatch(/web lookups are off/i);
     }
   });
+  it("says lookups are off, not 'Not found', when some places carry coordinates", async () => {
+    const root = render(`Map([{name: "Belém Tower"}, {name: "Cascais", lat: 38.6979, lng: -9.4215}])`, fakeData(true));
+    await settled(root);
+    await until(root, () => /web lookups are off/i.test(root.textContent ?? ""));
+    expect(root.textContent).toMatch(/web lookups are off.*Belém Tower/i);
+    expect(root.textContent).not.toContain("Not found");
+  });
   it("Hotspots pins open their row", async () => {
     const root = render(`Hotspots("https://example.com/a.png", [{x: 20, y: 30, title: "Hinge", text: "Oil yearly"}])`, null);
     await settled(root);
