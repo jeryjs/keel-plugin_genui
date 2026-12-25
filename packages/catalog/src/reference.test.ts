@@ -26,6 +26,11 @@ describe("always-on reference", () => {
     expect(text).toContain("means name.data");
   });
 
+  it("mentions ui_check only when it is registered", () => {
+    expect(referenceText()).not.toContain("ui_check");
+    expect(referenceText({ check: true })).toContain("call ui_check(spec)");
+  });
+
   it("stays under the 4k always-on budget (rough chars/3.6; verify measures o200k)", () => {
     expect(alwaysOnText().length / 3.6).toBeLessThan(4000);
   });

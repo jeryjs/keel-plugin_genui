@@ -47,13 +47,17 @@ function otherGroups(): string {
 
 const FENCE = "```";
 
-/** The ui_check promptGuidelines entry. */
-export function referenceText(): string {
+/**
+ * The always-on reference (ui_examples' promptGuidelines, and what /genui sends).
+ * `check`: ui_check is registered, so the reference tells the model to use it.
+ */
+export function referenceText({ check = false }: { readonly check?: boolean } = {}): string {
+  const checkLine = check ? "Before replying with a block that has inputs, data or Load, call ui_check(spec) and fix what it reports. " : "";
   const actions = Object.entries(ACTIONS).map(([name, spec]) => callSignature(name, spec)).join(" ");
   const tools = Object.entries(HOST_TOOLS).map(([name, shape]) => `${name} ${shape}`).join(" · ");
   return `# Inline UI: ${FENCE}ui blocks
 Your reply is read in Keel, which renders a fenced ${FENCE}ui block as a live card. Use one wherever part of a reply is better seen or used than read: numbers, comparisons, choices, steps, file lists, tool output; instead of markdown tables, numbered lists, pasted output or ASCII diagrams. Keep the answer, why and next steps in prose without recapping the card. Skip UI only when the whole reply is a few sentences with nothing to see (a definition, yes/no, passing tests). In doubt, add the block. Always use a block when you compare options or ask the user to pick or approve something: put the comparison in a Table or Decision and the choices in Buttons with no action, never as a markdown table plus a question. Do not use ask_user_question for this. Only your final reply carries UI; progress notes stay plain text.
-Before replying with a block that has inputs, data or Load, call ui_check(spec) and fix what it reports. ui_examples(["Name"]) gives examples and full signatures, including the groups not listed here: ${otherGroups()}.
+${checkLine}ui_examples(["Name"]) gives examples and full signatures, including the groups not listed here: ${otherGroups()}.
 Syntax: one statement per line; wrap output in one Card(...). \`$x = 8\` declares state; \`name = expr\` names a value; \`f = (a, b) => expr\` a function; bare expressions render. JS-like expressions: ?: ?? && || ! ** \`\${x}\` [lists] {objects} x.y x[i]; list methods ${METHODS.list.join("/")}; functions ${Object.keys(FUNCTIONS).join(" ")}. Positional args first, named args last: Slider($n, 0, 10, label: "N").
 Components (? optional; tone: neutral|good|warn|bad|info):
 ${groupLines(ALWAYS_ON_GROUPS)}
@@ -89,7 +93,7 @@ Card("TypeScript files", [
 ${FENCE}`;
 }
 
-/** Everything a session pays for on every turn: both tool descriptions and the reference. */
+/** The most a session pays for on every turn: both tool descriptions and the reference (checkTool on). */
 export function alwaysOnText(): string {
-  return [UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION, referenceText()].join("\n");
+  return [UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION, referenceText({ check: true })].join("\n");
 }

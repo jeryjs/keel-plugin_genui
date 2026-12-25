@@ -22,30 +22,60 @@ function fakeHost(settings: Record<string, unknown> = {}) {
   return { host, registered, cmds, prompt, settings, fire: () => changed() };
 }
 
-describe("instructions setting", () => {
-  it("always carries the reference on ui_check, command registers bare tools, off none", () => {
-    const h = fakeHost().host;
-    expect(agentTools(h, "always")[0]!.promptGuidelines?.[0]).toMatch(/```ui/);
-    const bare = agentTools(h, "command");
-    expect(bare.map((t) => t.name)).toEqual(["ui_check", "ui_examples"]);
-    expect(bare.every((t) => t.promptGuidelines === undefined)).toBe(true);
-    expect(agentTools(h, "off")).toEqual([]);
+describe("instructions × checkTool", () => {
+  const names = (tools: { name: string }[]) => tools.map((x) => x.name);
+  const guides = (tools: { name: string; promptGuidelines?: string[] }[]) => Object.fromEntries(tools.map((x) => [x.name, x.promptGuidelines?.[0] ?? null]));
+  for (const check of [false, true]) {
+    it(`always, checkTool ${check}: ui_examples carries the reference${check ? ", ui_check registered bare" : ", no ui_check"}`, () => {
+      const tools = agentTools(fakeHost().host, "always", check);
+      expect(names(tools)).toEqual(check ? ["ui_check", "ui_examples"] : ["ui_examples"]);
+      const g = guides(tools);
+      expect(g.ui_examples).toMatch(/```ui/);
+      expect(g.ui_examples!.includes("call ui_check")).toBe(check);
+      if (check) expect(g.ui_check).toBeNull();
+    });
+    it(`command, checkTool ${check}: bare tools`, () => {
+      const tools = agentTools(fakeHost().host, "command", check);
+      expect(names(tools)).toEqual(check ? ["ui_check", "ui_examples"] : ["ui_examples"]);
+      expect(tools.every((x) => x.promptGuidelines === undefined)).toBe(true);
+    });
+    it(`off, checkTool ${check}: no tools`, () => {
+      expect(agentTools(fakeHost().host, "off", check)).toEqual([]);
+    });
+    for (const mode of ["always", "command", "off"]) {
+      it(`/genui works with instructions ${mode}, checkTool ${check}`, async () => {
+        const f = fakeHost({ instructions: mode, checkTool: check });
+        await commands(f.host).find((c) => c.name === "genui")!.run("hi", { clientId: "c1" });
+        expect(f.prompt).toHaveBeenCalledWith("conv", { text: teachText("hi", check) });
+        expect(teachText("hi", check).includes("call ui_check")).toBe(check);
+      });
+    }
+  }
+  it("defaults: ui_examples only, with the reference", () => {
+    const f = fakeHost();
+    const dispose = plugin.activate(f.host);
+    expect([...f.registered.keys()]).toEqual(["ui_examples"]);
+    dispose();
   });
-  it("re-registers live when the setting changes", () => {
+  it("re-registers live when either setting changes", () => {
     const f = fakeHost({ instructions: "always" });
     const dispose = plugin.activate(f.host);
-    expect([...f.registered.keys()]).toEqual(["ui_check", "ui_examples"]);
+    f.settings.checkTool = true;
+    f.fire();
+    expect([...f.registered.keys()].sort()).toEqual(["ui_check", "ui_examples"]);
     f.settings.instructions = "off";
     f.fire();
     expect(f.registered.size).toBe(0);
     f.settings.instructions = "command";
+    f.settings.checkTool = false;
     f.fire();
-    expect((f.registered.get("ui_check") as { promptGuidelines?: unknown }).promptGuidelines).toBeUndefined();
+    expect([...f.registered.keys()]).toEqual(["ui_examples"]);
+    expect((f.registered.get("ui_examples") as { promptGuidelines?: unknown }).promptGuidelines).toBeUndefined();
     dispose();
     expect(f.registered.size).toBe(0);
   });
-  it("syncTools does nothing when the mode is unchanged", () => {
-    const f = fakeHost();
+  it("syncTools does nothing when the settings are unchanged", () => {
+    const f = fakeHost({ checkTool: true });
     const spy = vi.spyOn(f.host, "registerAgentTool");
     const s = syncTools(f.host);
     s.sync();

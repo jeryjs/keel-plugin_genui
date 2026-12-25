@@ -24,6 +24,9 @@ describe("readSettings", () => {
   });
   it("accepts every valid mode", () => {
     for (const m of ["always", "command", "off"]) expect(readSettings({ instructions: m }).instructions).toBe(m);
+    expect(readSettings({}).checkTool).toBe(false);
+    expect(readSettings({ checkTool: true }).checkTool).toBe(true);
+    expect(readSettings({ checkTool: "yes" }).checkTool).toBe(false);
     for (const m of ["read", "all", "off"]) expect(readSettings({ cardTools: m }).cardTools).toBe(m);
     expect(readSettings({ appNetwork: true, animations: false, webLookups: false })).toMatchObject({ appNetwork: true, animations: false, webLookups: false });
   });

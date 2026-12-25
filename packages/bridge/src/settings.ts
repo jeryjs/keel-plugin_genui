@@ -7,8 +7,10 @@ export type InstructionMode = "always" | "command" | "off";
 export type CardToolsMode = "read" | "all" | "off";
 
 export interface Settings {
-  /** always: reference on ui_check's promptGuidelines; command: only via /genui; off: tools unregistered. */
+  /** always: reference on ui_examples' promptGuidelines; command: only via /genui; off: tools unregistered. */
   readonly instructions: InstructionMode;
+  /** Registers ui_check (ui_examples is always registered and carries the reference). */
+  readonly checkTool: boolean;
   /** ```app iframes may fetch/load https resources. */
   readonly appNetwork: boolean;
   /** Server-side Map/ImageSearch/Gallery lookups. */
@@ -25,6 +27,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   instructions: "always",
+  checkTool: false,
   appNetwork: false,
   webLookups: true,
   cardTools: "all",
@@ -50,6 +53,7 @@ export function readSettings(raw: Readonly<Record<string, unknown>> | null | und
   const d = DEFAULT_SETTINGS;
   return {
     instructions: oneOf(r.instructions, INSTRUCTION_MODES, d.instructions),
+    checkTool: bool(r.checkTool, d.checkTool),
     appNetwork: bool(r.appNetwork, d.appNetwork),
     webLookups: bool(r.webLookups, d.webLookups),
     cardTools: oneOf(r.cardTools, CARD_TOOLS_MODES, d.cardTools),

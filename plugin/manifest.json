@@ -47,9 +47,18 @@
           "labelEn": "Off (no agent tools; blocks still render)"
         }
       ],
-      "hint": "How agents learn the ```ui card language. Always: the reference rides on ui_check's prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: ui_check/ui_examples are removed.",
+      "hint": "How agents learn the ```ui card language. Always: the reference rides on ui_examples' prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render.",
       "labelEn": "Instructions",
-      "hintEn": "How agents learn the ```ui card language. Always: the reference rides on ui_check's prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: ui_check/ui_examples are removed."
+      "hintEn": "How agents learn the ```ui card language. Always: the reference rides on ui_examples' prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render."
+    },
+    {
+      "key": "checkTool",
+      "type": "boolean",
+      "label": "ui_check tool",
+      "labelEn": "ui_check tool",
+      "default": false,
+      "hint": "Registers ui_check, which agents can call to validate a block before replying. ui_examples is always registered and carries the reference.",
+      "hintEn": "Registers ui_check, which agents can call to validate a block before replying. ui_examples is always registered and carries the reference."
     },
     {
       "key": "cardTools",

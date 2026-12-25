@@ -39,24 +39,29 @@ export type Host = BridgeHost & {
 
 const result = (r: ToolResult) => ({ content: [{ type: "text", text: r.text }], isError: r.isError });
 
-/** The agent tools for a mode; `always` carries the reference on ui_check. Empty for `off`. */
-export function agentTools(host: Host, mode: InstructionMode): AgentTool[] {
+/**
+ * The agent tools for a mode: ui_examples always (carrying the reference when
+ * `always`), ui_check only when `check` (the checkTool setting). None for `off`.
+ */
+export function agentTools(host: Host, mode: InstructionMode, check = false): AgentTool[] {
   if (mode === "off") return [];
+  const examplesTool: AgentTool = {
+    name: "ui_examples",
+    description: UI_EXAMPLES_DESCRIPTION,
+    parameters: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Component or group names" } }, required: ["names"] },
+    // Keel joins entries with spaces; one entry keeps the reference's newlines.
+    ...(mode === "always" ? { promptGuidelines: [referenceText({ check })] } : {}),
+    execute: async (_id, params) => result(examples(Array.isArray(params.names) ? params.names.map(String) : [], gallery)),
+  };
+  if (!check) return [examplesTool];
   return [
     {
       name: "ui_check",
       description: UI_CHECK_DESCRIPTION,
       parameters: { type: "object", properties: { spec: { type: "string", description: "The ```ui block's body, or an ```app block's HTML" } }, required: ["spec"] },
-      // Keel joins entries with spaces; one entry keeps the reference's newlines.
-      ...(mode === "always" ? { promptGuidelines: [referenceText()] } : {}),
       execute: async (_id, params) => result(await checkSpec(host, typeof params.spec === "string" ? params.spec : "")),
     },
-    {
-      name: "ui_examples",
-      description: UI_EXAMPLES_DESCRIPTION,
-      parameters: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Component or group names" } }, required: ["names"] },
-      execute: async (_id, params) => result(examples(Array.isArray(params.names) ? params.names.map(String) : [], gallery)),
-    },
+    examplesTool,
   ];
 }
 
@@ -68,13 +73,13 @@ export const PROMPT_LIMIT = 8000;
  * Fits Keel's prompt cap: the reference's worked examples are dropped first
  * (ui_examples, still registered in command mode, gives them on demand).
  */
-export function teachText(prompt: string): string {
+export function teachText(prompt: string, check = false): string {
   const ask = prompt.trim();
   const tail = ask === "" ? "Reply briefly that you'll use ```ui blocks from now on." : ask;
   const build = (reference: string) => `For the rest of this conversation, use the inline UI language below.\n\n${reference}\n\n---\n${tail}`;
-  const full = build(referenceText());
+  const full = build(referenceText({ check }));
   if (full.length <= PROMPT_LIMIT) return full;
-  const reference = referenceText();
+  const reference = referenceText({ check });
   const cut = reference.lastIndexOf("\nExamples:");
   const lean = build((cut > 0 ? reference.slice(0, cut) : reference) + "\nFor worked examples call ui_examples([\"Card\", \"Data\"]).");
   if (lean.length > PROMPT_LIMIT) throw new Error(`Prompt too long for /genui: send it as a normal message after running /genui alone (${lean.length - PROMPT_LIMIT} characters over Keel's limit)`);
@@ -83,9 +88,9 @@ export function teachText(prompt: string): string {
 
 export const GALLERY_NOTICE = "Generative UI gallery: open Settings → Plugins → Generative UI → Plugin page. Deep links: #gallery/<Component>, #playground.";
 
-/** Keeps the agent tools registered to match the instructions setting. Returns teardown. */
+/** Keeps the agent tools registered to match the instructions and checkTool settings. Returns teardown. */
 export function syncTools(host: Host): { sync(): void; stop(): void } {
-  let mode: InstructionMode | null = null;
+  let mode: string | null = null;
   let offs: Array<() => void> = [];
   const stop = () => {
     for (const off of offs) off();
@@ -93,11 +98,12 @@ export function syncTools(host: Host): { sync(): void; stop(): void } {
   };
   return {
     sync() {
-      const next = settingsOf(host).instructions;
+      const { instructions, checkTool } = settingsOf(host);
+      const next = `${instructions}:${checkTool}`;
       if (next === mode) return;
       stop();
       mode = next;
-      offs = agentTools(host, next).map((tool) => host.registerAgentTool(tool));
+      offs = agentTools(host, instructions, checkTool).map((tool) => host.registerAgentTool(tool));
     },
     stop() {
       stop();
@@ -116,7 +122,7 @@ export function commands(host: Host): Command[] {
         const conversation = host.getActiveConversation(ctx.clientId ? { clientId: ctx.clientId } : undefined) as { conversationId?: unknown } | null;
         const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;
         if (id === null) throw new Error("Open a chat first, then run /genui");
-        const text = teachText(args);
+        const text = teachText(args, settingsOf(host).checkTool);
         const sent = await host.prompt(id, { text });
         if (sent.ok) return "";
         // Keel 0.138's host.prompt only reaches pi conversations; on other engines the
