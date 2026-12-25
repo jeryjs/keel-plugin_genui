@@ -10,6 +10,7 @@ import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
 import { composePush } from "@genui/bridge";
+import { autoRepair } from "./repair";
 
 interface AgentTool {
   name: string;
@@ -35,6 +36,7 @@ export type Host = BridgeHost & {
   registerCommand?(cmd: Command): () => void;
   steer?(conversationId: string, text: string): Promise<{ ok: boolean; error?: string }>;
   notify?(level: "info" | "warning" | "error", text: string): void;
+  onRunEvent?(handler: (ev: unknown) => void): () => void;
 };
 
 const result = (r: ToolResult) => ({ content: [{ type: "text", text: r.text }], isError: r.isError });
@@ -150,10 +152,13 @@ export default {
     const tools = syncTools(host);
     tools.sync();
     const offSettings = host.onSettingsChanged?.(() => tools.sync()) ?? (() => {});
+    const repair = autoRepair(host);
+    const offRepair = host.onRunEvent?.((ev) => void repair.onRunEvent(ev)) ?? (() => {});
     const offCommands = commands(host).map((cmd) => host.registerCommand?.(cmd) ?? (() => {}));
     host.log("info", "genui active");
     return () => {
       offSettings();
+      offRepair();
       for (const off of offCommands) off();
       tools.stop();
       stopBridge();

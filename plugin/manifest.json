@@ -61,6 +61,15 @@
       "hintEn": "Registers ui_check, which agents can call to validate a block before replying. ui_examples is always registered and carries the reference."
     },
     {
+      "key": "autoRepair",
+      "type": "boolean",
+      "label": "Auto-repair broken cards",
+      "labelEn": "Auto-repair broken cards",
+      "default": true,
+      "hint": "When a finished reply has ```ui blocks that still show errors after the automatic fixes, ask the agent once to resend them corrected, with the exact errors. Never while streaming, never twice per block. Needs Instructions on.",
+      "hintEn": "When a finished reply has ```ui blocks that still show errors after the automatic fixes, ask the agent once to resend them corrected, with the exact errors. Never while streaming, never twice per block. Needs Instructions on."
+    },
+    {
       "key": "cardTools",
       "type": "select",
       "label": "Card tools",

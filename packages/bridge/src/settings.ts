@@ -11,6 +11,8 @@ export interface Settings {
   readonly instructions: InstructionMode;
   /** Registers ui_check (ui_examples is always registered and carries the reference). */
   readonly checkTool: boolean;
+  /** A finished reply's ```ui blocks that still fail are sent back to the model once (spec 10). */
+  readonly autoRepair: boolean;
   /** ```app iframes may fetch/load https resources. */
   readonly appNetwork: boolean;
   /** Server-side Map/ImageSearch/Gallery lookups. */
@@ -28,6 +30,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   instructions: "always",
   checkTool: false,
+  autoRepair: true,
   appNetwork: false,
   webLookups: true,
   cardTools: "all",
@@ -54,6 +57,7 @@ export function readSettings(raw: Readonly<Record<string, unknown>> | null | und
   return {
     instructions: oneOf(r.instructions, INSTRUCTION_MODES, d.instructions),
     checkTool: bool(r.checkTool, d.checkTool),
+    autoRepair: bool(r.autoRepair, d.autoRepair),
     appNetwork: bool(r.appNetwork, d.appNetwork),
     webLookups: bool(r.webLookups, d.webLookups),
     cardTools: oneOf(r.cardTools, CARD_TOOLS_MODES, d.cardTools),
