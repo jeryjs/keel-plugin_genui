@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' }, apps: {} }));
-import plugin, { agentTools, commands, GALLERY_NOTICE, syncTools, teachText, type Host } from "./server";
+import plugin, { agentTools, commands, GALLERY_NOTICE, PROMPT_LIMIT, syncTools, teachText, type Host } from "./server";
 import { galleryData } from "./page-data";
 
 function fakeHost(settings: Record<string, unknown> = {}) {
@@ -62,6 +62,23 @@ describe("commands", () => {
     expect(f.prompt).toHaveBeenCalledWith("conv", { text: teachText("show disk usage") });
     expect(teachText("show disk usage")).toMatch(/```ui[\s\S]*show disk usage$/);
     await expect(genui.run("", { clientId: "nobody" })).rejects.toThrow(/Open a chat/);
+  });
+  it("/genui fits Keel's 8000-char prompt cap, dropping examples first", () => {
+    const plain = teachText("");
+    expect(plain.length).toBeLessThanOrEqual(PROMPT_LIMIT);
+    expect(plain).toMatch(/Components/);
+    const long = teachText("x".repeat(400));
+    expect(long.length).toBeLessThanOrEqual(PROMPT_LIMIT);
+    expect(long.endsWith("x".repeat(400))).toBe(true);
+    expect(() => teachText("y".repeat(PROMPT_LIMIT))).toThrow(/too long/);
+  });
+  it("/genui falls back to a compose push to the calling tab when host.prompt refuses", async () => {
+    const { host } = fakeHost();
+    const sendTo = vi.fn();
+    const h = { ...host, sendTo, getActiveConversation: () => ({ conversationId: "c1" }), prompt: async () => ({ ok: false, error: "unknown conversation" }) };
+    const genui = commands(h as never).find((c) => c.name === "genui")!;
+    await expect(genui.run("", { clientId: "tab-1" })).resolves.toBe("");
+    expect(sendTo).toHaveBeenCalledWith("tab-1", expect.objectContaining({ push: "compose", data: { text: teachText("") } }));
   });
   it("/genui-gallery says where the page is", () => {
     const g = commands(fakeHost().host).find((c) => c.name === "genui-gallery")!;

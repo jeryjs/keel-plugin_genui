@@ -34,12 +34,18 @@ export type Request = Envelope &
 
 export type Op = Request["op"];
 
-/** Server → every client, unrequested: the effective settings changed. */
-export interface Push {
-  readonly ns: typeof NS;
-  readonly v: typeof VERSION;
-  readonly push: "settings";
-  readonly data: unknown;
+/**
+ * Server → client, unrequested. "settings": the effective settings changed (to every client).
+ * "compose": draft data.text into this client's composer and send it (/genui on engines
+ * host.prompt can't reach).
+ */
+export type Push =
+  | { readonly ns: typeof NS; readonly v: typeof VERSION; readonly push: "settings"; readonly data: unknown }
+  | { readonly ns: typeof NS; readonly v: typeof VERSION; readonly push: "compose"; readonly data: { readonly text: string } };
+
+/** The push asking one client to send `text` through its composer. */
+export function composePush(text: string): Push {
+  return { ns: NS, v: VERSION, push: "compose", data: { text } };
 }
 
 export type Response = Envelope &
@@ -83,7 +89,9 @@ export function isResponse(value: unknown): value is Response {
 export function isPush(value: unknown): value is Push {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return v.ns === NS && v.v === VERSION && v.push === "settings" && !("id" in v);
+  if (v.ns !== NS || v.v !== VERSION || "id" in v) return false;
+  if (v.push === "settings") return true;
+  return v.push === "compose" && typeof (v.data as { text?: unknown } | null)?.text === "string";
 }
 
 export function errorText(error: unknown): string {

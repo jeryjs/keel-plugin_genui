@@ -31,6 +31,7 @@ export class BridgeClient implements DataHost {
   private readonly timeoutMs: number;
   private readonly unsubscribe: () => void;
   private readonly pushListeners = new Set<(settings: unknown) => void>();
+  private readonly composeListeners = new Set<(text: string) => void>();
 
   constructor(
     private readonly post: (payload: unknown) => void,
@@ -74,6 +75,12 @@ export class BridgeClient implements DataHost {
     return () => void this.pushListeners.delete(listener);
   }
 
+  /** Calls `listener` when the server asks this client to send text through its composer. Returns unsubscribe. */
+  onCompose(listener: (text: string) => void): () => void {
+    this.composeListeners.add(listener);
+    return () => void this.composeListeners.delete(listener);
+  }
+
   /** Requests in flight. */
   get size(): number {
     return this.pending.size;
@@ -109,7 +116,8 @@ export class BridgeClient implements DataHost {
 
   private receive(payload: unknown): void {
     if (isPush(payload)) {
-      for (const listener of [...this.pushListeners]) listener(payload.data);
+      if (payload.push === "compose") for (const listener of [...this.composeListeners]) listener(payload.data.text);
+      else for (const listener of [...this.pushListeners]) listener(payload.data);
       return;
     }
     if (!isResponse(payload)) return;

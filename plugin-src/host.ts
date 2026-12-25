@@ -53,9 +53,11 @@ export function insertIntoChat(text: string): boolean {
 const SYNCED = new WeakSet<object>();
 
 /** Keeps the UI settings equal to the server's effective ones: one fetch, then pushes. */
-export function syncSettings(bridge: { settings(): Promise<unknown>; onSettings(listener: (s: unknown) => void): () => void }): void {
+export function syncSettings(bridge: { settings(): Promise<unknown>; onSettings(listener: (s: unknown) => void): () => void; onCompose?(listener: (text: string) => void): () => void }): void {
   if (SYNCED.has(bridge)) return;
   SYNCED.add(bridge);
+  // /genui on engines host.prompt can't reach: the server asks this tab to send through its composer.
+  bridge.onCompose?.((text) => void composeAndSubmit(text));
   const apply = (s: unknown) => {
     if (typeof s === "object" && s !== null) setUiSettings(s as Record<string, unknown>);
   };

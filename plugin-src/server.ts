@@ -9,6 +9,7 @@ import { referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@g
 import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
+import { composePush } from "@genui/bridge";
 
 interface AgentTool {
   name: string;
@@ -59,11 +60,25 @@ export function agentTools(host: Host, mode: InstructionMode): AgentTool[] {
   ];
 }
 
-/** The message /genui sends: the reference, then the user's prompt when given. */
+/** Keel's host.prompt refuses text longer than this. */
+export const PROMPT_LIMIT = 8000;
+
+/**
+ * The message /genui sends: the reference, then the user's prompt when given.
+ * Fits Keel's prompt cap: the reference's worked examples are dropped first
+ * (ui_examples, still registered in command mode, gives them on demand).
+ */
 export function teachText(prompt: string): string {
   const ask = prompt.trim();
   const tail = ask === "" ? "Reply briefly that you'll use ```ui blocks from now on." : ask;
-  return `For the rest of this conversation, use the inline UI language below.\n\n${referenceText()}\n\n---\n${tail}`;
+  const build = (reference: string) => `For the rest of this conversation, use the inline UI language below.\n\n${reference}\n\n---\n${tail}`;
+  const full = build(referenceText());
+  if (full.length <= PROMPT_LIMIT) return full;
+  const reference = referenceText();
+  const cut = reference.lastIndexOf("\nExamples:");
+  const lean = build((cut > 0 ? reference.slice(0, cut) : reference) + "\nFor worked examples call ui_examples([\"Card\", \"Data\"]).");
+  if (lean.length > PROMPT_LIMIT) throw new Error(`Prompt too long for /genui: send it as a normal message after running /genui alone (${lean.length - PROMPT_LIMIT} characters over Keel's limit)`);
+  return lean;
 }
 
 export const GALLERY_NOTICE = "Generative UI gallery: open Settings → Plugins → Generative UI → Plugin page. Deep links: #gallery/<Component>, #playground.";
@@ -101,8 +116,13 @@ export function commands(host: Host): Command[] {
         const conversation = host.getActiveConversation(ctx.clientId ? { clientId: ctx.clientId } : undefined) as { conversationId?: unknown } | null;
         const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;
         if (id === null) throw new Error("Open a chat first, then run /genui");
-        const sent = await host.prompt(id, { text: teachText(args) });
-        if (!sent.ok) throw new Error(sent.error ?? "Couldn't send to this chat");
+        const text = teachText(args);
+        const sent = await host.prompt(id, { text });
+        if (sent.ok) return "";
+        // Keel 0.138's host.prompt only reaches pi conversations; on other engines the
+        // tab that ran the command sends it through its own composer instead.
+        if (!ctx.clientId) throw new Error(sent.error ?? "Couldn't send to this chat");
+        host.sendTo(ctx.clientId, composePush(text));
         return "";
       },
     },
