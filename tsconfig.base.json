@@ -24,6 +24,12 @@
       ],
       "@genui/catalog": [
         "./packages/catalog/src/index.ts"
+      ],
+      "@genui/bridge": [
+        "./packages/bridge/src/index.ts"
+      ],
+      "@genui/bridge/*": [
+        "./packages/bridge/src/*.ts"
       ]
     }
   }

@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../.tsbuild/bridge",
+    "rootDir": "src",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "tsBuildInfoFile": "../../.tsbuild/bridge.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../lang"
+    }
+  ]
+}
