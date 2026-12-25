@@ -3,8 +3,7 @@
 // radar funnel heatmap histogram box. Series: numbers, or {name: numbers |
 // {values, tone}}.
 import type { Value } from "@genui/lang";
-import { display, finiteNumber, formatNumber, isNode, isObject, list, optionalText, text, tone, type Props } from "../values";
-import { seriesColor } from "./data";
+import { seriesColor, display, finiteNumber, formatNumber, isNode, isObject, list, optionalText, text, tone, type Props } from "../values";
 
 interface Series { name: string; values: (number | null)[]; color: string }
 const TONE: Record<string, string> = { good: "var(--g-good)", warn: "var(--g-warn)", bad: "var(--g-bad)", info: "var(--g-accent)" };

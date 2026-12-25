@@ -25,3 +25,7 @@ export function lazyRenderer(load: () => Promise<Renderer>): Renderer {
 }
 
 register({ Chart: lazyRenderer(() => import("./chart").then((m) => m.Chart)) });
+register({
+  Calendar: lazyRenderer(() => import("./calendar").then((m) => m.Calendar)),
+  CalendarHeatmap: lazyRenderer(() => import("./calendar").then((m) => m.CalendarHeatmap)),
+});
