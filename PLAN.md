@@ -8,7 +8,7 @@ Agents in Keel reply with ````ui```` blocks written in the genui DSL. Cards rend
 |---|---|---|
 | Fence tag | `ui` | Same as genui: upstream prompts, gallery and agent habits carry over |
 | Scope | Full genui catalog: tiers A + B + C (3D Scene/Shader, Map, ImageSearch, sandboxed `app` blocks) | Feature-rich v1 |
-| Tool calls | Any Keel agent tool or MCP tool, no confirm step | Safety is not a concern for this user |
+| Tool calls | Host-native tools only (shell, files, git, HTTP via `host.bash/fs/scm/fetch`), no confirm step | Plugin API cannot call MCP/Keel agent tools; no duplicate MCP processes, no Keel patches (must stay publishable) |
 | Arguments | Positional **and** named | Avoids OpenUI's whole-block failure on named args |
 | UI runtime | Preact via `preact/compat` alias, React-compatible components | ~10 KB vs ~140 KB for react-dom; fall back to React only if a real incompatibility shows up |
 | Heavy deps | three.js, Leaflet-class map, GLSL parser loaded as **lazy chunks** | Base bundle stays small; cost paid only when a block uses them |
@@ -22,7 +22,7 @@ Agents in Keel reply with ````ui```` blocks written in the genui DSL. Cards rend
 | Browser ↔ server | `ctx.send` → `plugin_message` → server `host.onClientMessage(msg, reply)` | One typed RPC channel for queries, mutations, files, git, web lookups |
 | Teach the model | `host.registerAgentTool({promptSnippet, promptGuidelines})` | DSL reference rides on `ui_check` / `ui_examples` |
 | Answer back | server `host.prompt` / `host.steer`; browser composer anchor `[data-pi-anchor="composer"]` | Send = prompt; Queue = draft into composer |
-| Real tools | `host.mcp.*`, Keel agent tools, plugin-registered tools, `host.bash` | Bridge dispatches by name |
+| Real tools | `host.bash`, `host.fs`, `host.scm`, `host.fetch` | `host.mcp` only lists/installs servers; no tool-call API exists for MCP or Keel agent tools |
 
 ## Language: genui core + data layer
 - Keep genui grammar: `$state`, named args, expressions, arrows, templates, `Send/Set/Copy/OpenUrl/Queue/Other`.
@@ -50,7 +50,7 @@ Dependency direction: `lang ← catalog ← ui`, `lang ← bridge`; `plugin` wir
 | 1 | Port genui `core/` → `packages/lang` + tests | 0 | ported tests green |
 | 2 | Data layer: Query / Mutation / Run / Reset / Do | 1 | new + ported tests green |
 | 3 | Catalog tier A (Layout, Content, Data, Inputs, actions) + block store + theme | 1 | gallery tier A renders |
-| 4 | Bridge: RPC, tool dispatch (MCP + Keel tools), Query cache/refetch | 2 | fake-tool suite green, live call works |
+| 4 | Bridge: RPC + host-native tool set (shell, files, git, http), Query cache/refetch | 2 | fake-tool suite green, live call works |
 | 5 | Answers: Send / Queue / Other, answer sheet, supersession | 3 | unit + live |
 | 6 | Agent tools `ui_check` / `ui_examples`, prompt budget measured | 2, 3 | ≤ 4k tokens, probes run |
 | 7 | Catalog tier B (Dev, Project, Manage, Evidence) | 3, 4 | gallery tier B |
@@ -63,3 +63,6 @@ Parallelism after phase 1: 2 ∥ 3; then 4 ∥ 5; 7 and 8 split by component gro
 - The orchestrator writes specs, briefs one subagent per phase in its own worktree, merges one branch at a time and re-runs every gate after each merge.
 - A separate reviewer pass tries to prove each spec is **not** met, using commands rather than opinions.
 - Commits follow the repo owner's style: `feat:` / `fix:` / `refactor:` / `docs:` / `chore:` prefix, a plain descriptive subject, and a short bulleted body for larger changes.
+
+## Open items (deliberately deferred)
+- **MCP / Keel agent tools from cards.** Keel 0.138's plugin API has no way to invoke them (`host.mcp` only lists, checks and installs). Rejected: spawning our own MCP clients (duplicate processes) and patching Keel (not publishable). Revisit after the plugin is published, ideally via an upstream `host.tools.call`. The `DataHost` interface already isolates this, so adding it later is a new dispatcher, not a redesign.
