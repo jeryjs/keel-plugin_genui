@@ -1,5 +1,6 @@
 // Server side: answers bridge requests with a fixed set of host-native tools.
 // Every failure becomes an error reply; nothing throws across the wire.
+import { createWebLookups, type WebLookups } from "./web";
 import { errorText, isRequest, MAX_RESULT_CHARS, NS, VERSION, type Request, type Response, type ResponseBody } from "./protocol";
 
 /** The slice of Keel's PluginHost the bridge uses (keel-agent plugin-sdk). */
@@ -19,7 +20,10 @@ export interface BridgeHost {
     statusText: string;
     headers: { get(name: string): string | null };
     text(): Promise<string>;
+    arrayBuffer?(): Promise<ArrayBuffer>;
   }>;
+  /** Keel's declarative settings (manifest.settings); absent in tests and previews. */
+  getSettings?(): Record<string, unknown>;
   getActiveConversation(options?: { clientId?: string }): unknown;
   prompt(conversationId: string, req: { text: string }): Promise<{ ok: boolean; error?: string }>;
 }
@@ -31,7 +35,36 @@ type Tool = (host: BridgeHost, args: Args) => Promise<unknown>;
 const MAX_READ_BYTES = 2 * 1024 * 1024;
 const SHELL_TIMEOUT_MS = 25_000;
 
+const LOOKUPS = new WeakMap<BridgeHost, WebLookups>();
+/** The host's web lookups (one cache per host), switched by the webLookups setting (default on). */
+export function webFor(host: BridgeHost): WebLookups {
+  let lookups = LOOKUPS.get(host);
+  if (lookups === undefined) {
+    lookups = createWebLookups({ fetch: (url, init) => host.fetch(url, init), enabled: () => host.getSettings?.().webLookups !== false });
+    LOOKUPS.set(host, lookups);
+  }
+  return lookups;
+}
+
+function near(value: unknown): { lat: number; lng: number } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { lat, lng } = value as Record<string, unknown>;
+  return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+}
+
+const int = (args: Args, key: string): number => {
+  const v = args[key];
+  if (typeof v !== "number" || !Number.isInteger(v)) throw new Error(`${key} must be an integer`);
+  return v;
+};
+
 const TOOLS: Record<string, Tool> = {
+  // Web lookups for ImageSearch, Gallery and Map: read-only, cached, behind the webLookups setting.
+  "web.search": (host, args) => webFor(host).search(str(args, "query")),
+  "web.photo": (host, args) => webFor(host).photo(str(args, "title")),
+  "web.geocode": (host, args) => webFor(host).geocode(str(args, "name"), near(args.near)),
+  "web.tile": (host, args) => webFor(host).tile(int(args, "z"), int(args, "x"), int(args, "y")),
+  "web.image": (host, args) => webFor(host).image(str(args, "url")),
   shell: async (host, args) => {
     const cmd = str(args, "cmd");
     const cwd = optStr(args, "cwd");
@@ -126,7 +159,7 @@ export const TOOL_NAMES: readonly string[] = Object.keys(TOOLS).sort();
 /** Tools with no side effects, which ui_check may run for real; http only with GET/HEAD. */
 export function isReadOnly(tool: string, args: Args): boolean {
   if (tool.startsWith("files.") && tool !== "files.write") return tool in TOOLS;
-  if (tool.startsWith("git.")) return tool in TOOLS;
+  if (tool.startsWith("git.") || tool.startsWith("web.")) return tool in TOOLS;
   if (tool === "http") {
     const method = typeof args.method === "string" ? args.method.toUpperCase() : "GET";
     return method === "GET" || method === "HEAD";

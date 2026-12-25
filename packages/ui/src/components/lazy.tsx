@@ -38,3 +38,4 @@ group(() => import("./dev"), "Tests Json Logs StackTrace Findings Coverage Depen
 group(() => import("./manage"), "Board Roadmap Status Plan Decision Estimate");
 group(() => import("./evidence"), "Acceptance Compare Transcript Provenance");
 group(() => import("./project"), "Changes Commits PullRequest Environments Threads");
+group(() => import("./media"), "ImageSearch Gallery Map Hotspots");

@@ -21,5 +21,15 @@
   "renderers": [
     "ui"
   ],
-  "agentToolsDefaultOn": true
+  "agentToolsDefaultOn": true,
+  "settings": [
+    {
+      "key": "webLookups",
+      "type": "boolean",
+      "label": "Web lookups",
+      "labelEn": "Web lookups",
+      "default": true,
+      "description": "Lets cards fetch from the web through this Keel server: ImageSearch/Gallery search Wikimedia Commons, Map looks up place names on Photon (photon.komoot.io), loads OpenStreetMap tiles and Wikipedia lead photos. Only search words and place names are sent. Off: nothing is fetched and those cards say so."
+    }
+  ]
 }
