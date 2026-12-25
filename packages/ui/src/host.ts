@@ -20,6 +20,8 @@ export interface HostAdapter {
   imageUrl(src: string): string | null;
   /** Generic request to the plugin server (phase 4 bridge). Null when not wired. */
   rpc: ((method: string, params: unknown) => Promise<unknown>) | null;
+  /** Renders mermaid source to SVG markup with the host's mermaid; null/absent shows the source. */
+  mermaid?: (source: string) => Promise<string | null>;
   /** A short user-facing notice (copy done, link refused, action failed). */
   notify(message: string, kind?: "info" | "error"): void;
 }
