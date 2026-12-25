@@ -204,7 +204,7 @@ export function pickWikiPhoto(response: unknown, lead: { readonly file: string; 
 
 /** Photon (OpenStreetMap data, ODbL), not Nominatim: its policy forbids AI-generated use of the public API. */
 export function geocodeUrl(name: string, near: Located | null): string {
-  const params = new URLSearchParams({ q: name, limit: "1" });
+  const params = new URLSearchParams({ q: name, limit: String(GEOCODE_CANDIDATES) });
   if (near !== null) {
     params.set("lat", near.lat.toFixed(3));
     params.set("lon", near.lng.toFixed(3));
@@ -214,14 +214,28 @@ export function geocodeUrl(name: string, near: Located | null): string {
   return `https://photon.komoot.io/api/?${params}`;
 }
 
-export function pickLocation(response: unknown): Located | null {
+/** Candidates asked of Photon: its top hit for a bare name is often a small namesake (Lisbon, Iowa). */
+const GEOCODE_CANDIDATES = 10;
+/** Settlement size, largest first; landmarks and streets keep Photon's order after them. */
+const PLACE_RANK: Readonly<Record<string, number>> = { country: 0, state: 1, city: 2, town: 3, municipality: 3, village: 4, suburb: 5, hamlet: 6, locality: 7 };
+
+/** Without a bias, prefer the largest settlement; with one, Photon's own order already favours the right area. */
+export function pickLocation(response: unknown, biased = false): Located | null {
   const features = record(response).features;
   if (!Array.isArray(features) || features.length === 0) return null;
-  const coords = record(record(features[0]).geometry).coordinates;
-  if (!Array.isArray(coords)) return null;
-  const [lng, lat] = coords;
-  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return Math.abs(lat) > 90 || Math.abs(lng) > 180 ? null : { lat, lng };
+  const rank = (f: unknown): number => {
+    const p = record(record(f).properties);
+    return p.osm_key === "place" && typeof p.osm_value === "string" ? (PLACE_RANK[p.osm_value] ?? 8) : 9;
+  };
+  const ordered = biased ? features : features.map((f, i) => ({ f, i, r: rank(f) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.f);
+  for (const feature of ordered) {
+    const coords = record(record(feature).geometry).coordinates;
+    if (!Array.isArray(coords)) continue;
+    const [lng, lat] = coords;
+    if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+  }
+  return null;
 }
 
 export const MAX_TILE_ZOOM = 19;
@@ -393,7 +407,7 @@ export function createWebLookups(options: WebOptions): WebLookups {
         if (at > now()) await sleep(at - now());
         const { status, body } = await json(geocodeUrl(name.trim(), near));
         if (body === null) throw new Error(`Photon: HTTP ${status}`);
-        const found = pickLocation(body);
+        const found = pickLocation(body, near !== null);
         if (found === null) throw new Error(`couldn't find “${name.trim()}” on the map`);
         cache.set(key, { v: found }, FOUND_TTL_MS);
         return found;

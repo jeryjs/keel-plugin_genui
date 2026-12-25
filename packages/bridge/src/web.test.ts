@@ -86,3 +86,11 @@ describe("web tools on the bridge", () => {
     expect(res).toMatchObject({ ok: false, error: "web lookups are off" });
   });
 });
+
+describe("pickLocation ranking", () => {
+  const place = (value: string, lng: number, lat: number) => ({ properties: { osm_key: "place", osm_value: value }, geometry: { coordinates: [lng, lat] } });
+  const lisbon = { features: [place("town", -91.4, 41.9), place("village", -80.7, 40.8), place("city", -9.14, 38.72)] };
+  it("prefers the largest settlement when unbiased", () => expect(pickLocation(lisbon)).toEqual({ lat: 38.72, lng: -9.14 }));
+  it("keeps Photon's order when biased", () => expect(pickLocation(lisbon, true)).toEqual({ lat: 41.9, lng: -91.4 }));
+  it("asks Photon for several candidates", () => expect(geocodeUrl("Lisbon", null)).toContain("limit=10"));
+});
