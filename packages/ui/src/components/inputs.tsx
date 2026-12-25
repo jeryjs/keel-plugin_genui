@@ -323,6 +323,8 @@ export function Button({ props }: { props: Props }) {
       try {
         if (run.length > 0) await runtime.run(run);
         else await runtime.answer(label);
+      } catch (cause) {
+        host.notify(cause instanceof Error ? cause.message : String(cause), "error");
       } finally {
         setBusy(false);
       }

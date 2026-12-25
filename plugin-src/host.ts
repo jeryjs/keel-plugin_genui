@@ -23,8 +23,15 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   adapter = browserAdapter({
     data: bridge,
     send: async (text) => {
-      if (bridge === null) throw new Error("Not connected to Keel");
-      await bridge.send(text);
+      try {
+        if (bridge === null) throw new Error("Not connected to Keel");
+        await bridge.send(text);
+      } catch (cause) {
+        // Keel 0.138's host.prompt writes through the pi service only, so on other
+        // engines (KEEL, ACP) it answers "unknown conversation". Fall back to the
+        // composer: draft the text and press its own Send button.
+        if (!composeAndSubmit(text)) throw cause;
+      }
     },
     // Keel's compose appends to the draft on a new line, so queued answers stack.
     queue: (text) => {
@@ -35,6 +42,16 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   });
   ADAPTERS.set(id, adapter);
   return adapter;
+}
+
+/** Drafts `text` into Keel's composer and presses its Send button; false when either is missing. */
+export function composeAndSubmit(text: string, doc: Document = document): boolean {
+  if (!webUiHost()?.compose?.({ text })) return false;
+  const button = doc.querySelector<HTMLButtonElement>('[data-pi-anchor="composer"] button[aria-label^="Send"], [data-pi-anchor="composer"] button[title^="Send"]');
+  if (button === null) return false;
+  // compose updates the draft through the app's state; let it render before submitting.
+  setTimeout(() => button.click(), 50);
+  return true;
 }
 
 interface Mermaid {
