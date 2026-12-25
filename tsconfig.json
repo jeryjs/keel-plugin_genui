@@ -5,6 +5,9 @@
       "path": "packages/lang"
     },
     {
+      "path": "packages/catalog"
+    },
+    {
       "path": "packages/ui"
     },
     {

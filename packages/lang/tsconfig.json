@@ -6,7 +6,8 @@
     "lib": [
       "ES2023"
     ],
-    "tsBuildInfoFile": "../../.tsbuild/lang.tsbuildinfo"
+    "tsBuildInfoFile": "../../.tsbuild/lang.tsbuildinfo",
+    "noUncheckedIndexedAccess": false
   },
   "include": [
     "src"

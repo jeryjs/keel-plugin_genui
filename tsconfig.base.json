@@ -17,6 +17,14 @@
       "ES2023",
       "DOM",
       "DOM.Iterable"
-    ]
+    ],
+    "paths": {
+      "@genui/lang": [
+        "./packages/lang/src/index.ts"
+      ],
+      "@genui/catalog": [
+        "./packages/catalog/src/index.ts"
+      ]
+    }
   }
 }
