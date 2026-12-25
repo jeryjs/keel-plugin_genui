@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' } }));
+vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' }, apps: {} }));
 import plugin, { agentTools, commands, GALLERY_NOTICE, syncTools, teachText, type Host } from "./server";
 import { galleryData } from "./page-data";
 

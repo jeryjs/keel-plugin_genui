@@ -71,3 +71,11 @@ export function CalendarHeatmap({ props }: { props: Props }) {
     </div>
   );
 }
+
+/** Ships with this lazy chunk (not the eager theme). */
+export const CSS = `
+.g-cal{display:flex;flex-direction:column;gap:8px}.g-calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.g-calhead{text-align:center}.g-calday{min-height:56px;border-radius:4px;background:var(--g-elev);padding:3px 4px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.g-calday.out{opacity:.45}.g-calev{font-size:11px;line-height:14px;border-left:2px solid;padding-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-heat{width:100%;max-height:120px}
+`;

@@ -218,3 +218,11 @@ export function Chart({ props }: { props: Props }) {
   );
 }
 
+
+/** Ships with this lazy chunk (not the eager theme). */
+export const CSS = `
+.g-chart{width:100%;max-height:260px;display:block;overflow:visible}.g-pie{max-width:200px;align-self:center}
+.g-axis line,.g-axis polygon{stroke:var(--g-border-soft);stroke-width:1}.g-axis text,.g-axis-t{font-size:9px;fill:var(--g-dim)}
+.g-funnel{display:flex;flex-direction:column;gap:2px;font-size:12px}.g-funnel>div{height:14px;border-radius:3px}
+.g-heatmap{display:grid;gap:2px;align-items:center;font-size:11px}.g-hcell{display:block;height:18px;border-radius:3px}
+`;

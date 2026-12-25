@@ -45,6 +45,11 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   return adapter;
 }
 
+/** Drafts text into Keel's composer (no send); false when there is no composer. */
+export function insertIntoChat(text: string): boolean {
+  return webUiHost()?.compose?.({ text }) === true;
+}
+
 const SYNCED = new WeakSet<object>();
 
 /** Keeps the UI settings equal to the server's effective ones: one fetch, then pushes. */
@@ -104,7 +109,7 @@ function loadMermaid(): Promise<Mermaid> {
   return mermaid;
 }
 
-async function renderMermaid(source: string): Promise<string | null> {
+export async function renderMermaid(source: string): Promise<string | null> {
   try {
     const api = await loadMermaid();
     const dark = document.documentElement.dataset.theme !== "light" && matchMedia?.("(prefers-color-scheme: dark)").matches !== false;

@@ -6,7 +6,7 @@ export interface UiSettings {
   readonly animations: boolean;
   /** ```app iframes may reach https (connect-src/img-src). */
   readonly appNetwork: boolean;
-  /** Max live WebGL contexts. */
+  /** Max live WebGL contexts (1–12). */
   readonly liveContexts: number;
 }
 
@@ -17,24 +17,20 @@ const listeners = new Set<(s: UiSettings) => void>();
 /** Block hosts whose motion follows the setting (pruned once disconnected). */
 const hosts = new Set<HTMLElement>();
 
-export function uiSettings(): UiSettings {
-  return current;
-}
+export const uiSettings = (): UiSettings => current;
 
 /** Applies effective values (unknown keys ignored, bad values keep the current one). */
 export function setUiSettings(next: Partial<Record<keyof UiSettings, unknown>>): void {
+  const { animations: a, appNetwork: n, liveContexts: l } = next;
   const merged: UiSettings = {
-    animations: typeof next.animations === "boolean" ? next.animations : current.animations,
-    appNetwork: typeof next.appNetwork === "boolean" ? next.appNetwork : current.appNetwork,
-    liveContexts: typeof next.liveContexts === "number" && Number.isFinite(next.liveContexts) ? Math.max(1, Math.min(12, Math.round(next.liveContexts))) : current.liveContexts,
+    animations: typeof a == "boolean" ? a : current.animations,
+    appNetwork: typeof n == "boolean" ? n : current.appNetwork,
+    liveContexts: typeof l == "number" && l === l ? Math.max(1, Math.min(12, Math.round(l))) : current.liveContexts,
   };
-  if (merged.animations === current.animations && merged.appNetwork === current.appNetwork && merged.liveContexts === current.liveContexts) return;
+  if (JSON.stringify(merged) == JSON.stringify(current)) return;
   current = merged;
-  for (const el of hosts) {
-    if (el.isConnected) markMotion(el);
-    else hosts.delete(el);
-  }
-  for (const listener of [...listeners]) listener(current);
+  hosts.forEach((el) => (el.isConnected ? mark(el) : hosts.delete(el)));
+  listeners.forEach((f) => f(merged));
 }
 
 export function onUiSettings(listener: (s: UiSettings) => void): () => void {
@@ -45,15 +41,10 @@ export function onUiSettings(listener: (s: UiSettings) => void): () => void {
 /** Marks a block host so its shadow CSS turns motion off (:host([data-motion=off])), and keeps it in sync. */
 export function trackMotion(el: HTMLElement): void {
   hosts.add(el);
-  markMotion(el);
+  mark(el);
 }
 
-function markMotion(el: HTMLElement): void {
-  if (current.animations) delete el.dataset.motion;
-  else el.dataset.motion = "off";
-}
+const mark = (el: HTMLElement) => (current.animations ? el.removeAttribute("data-motion") : el.setAttribute("data-motion", "off"));
 
 /** True when motion should not run: the setting is off or the system asks for reduced motion. */
-export function motionOff(): boolean {
-  return !current.animations || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-}
+export const motionOff = (): boolean => !current.animations || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;

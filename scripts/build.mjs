@@ -11,7 +11,9 @@ const galleryPlugin = {
     b.onResolve({ filter: /^virtual:gallery$/ }, () => ({ path: "gallery", namespace: "gallery" }));
     b.onLoad({ filter: /.*/, namespace: "gallery" }, () => {
       const entries = readdirSync("gallery").filter((f) => f.endsWith(".ui")).sort().map((f) => [f.slice(0, -3), readFileSync("gallery/" + f, "utf8")]);
-      return { contents: "export default " + JSON.stringify(Object.fromEntries(entries)), loader: "js", watchFiles: entries.map(([n]) => "gallery/" + n + ".ui") };
+      // gallery/apps/*.html: the ```app examples, for the Plugin page's App group.
+      const apps = readdirSync("gallery/apps").filter((f) => f.endsWith(".html")).sort().map((f) => [f.slice(0, -5), readFileSync("gallery/apps/" + f, "utf8")]);
+      return { contents: "export default " + JSON.stringify(Object.fromEntries(entries)) + ";\nexport const apps = " + JSON.stringify(Object.fromEntries(apps)) + ";", loader: "js", watchFiles: [...entries.map(([n]) => "gallery/" + n + ".ui"), ...apps.map(([n]) => "gallery/apps/" + n + ".html")] };
     });
   },
 };

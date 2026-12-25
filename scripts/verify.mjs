@@ -3,7 +3,7 @@
 // The TS catalog is bundled in memory with esbuild, so no extra deps or build step.
 import { build } from "esbuild";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const dir = process.argv[2] ?? "gallery";
@@ -52,11 +52,17 @@ function checkBundle() {
   for (const file of readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".mjs")).sort()) {
     console.log(`bundle: ${file.replace(/\\/g, "/").padEnd(32)} ${kb(statSync(join(root, file)).size)}`);
   }
-  const entry = statSync(join(root, "entry.mjs")).size;
-  // What a page loads before any lazy part: entry plus the chunks it imports statically.
-  const shared = [...readFileSync(join(root, "entry.mjs"), "utf8").matchAll(/from"\.\/(chunks\/[^"]+)"/g)].map((m) => statSync(join(root, m[1])).size);
-  console.log(`bundle: eager total (entry + ${shared.length} shared)  ${kb(entry + shared.reduce((a, b) => a + b, 0))}`);
-  const eager = entry + shared.reduce((a, b) => a + b, 0);
+  // What a page loads before any lazy part: entry plus every chunk reachable by static
+  // imports, transitively (chunks import other chunks; import("…") is lazy and not followed).
+  const seen = new Map();
+  const walk = (rel) => {
+    if (seen.has(rel)) return;
+    seen.set(rel, statSync(join(root, rel)).size);
+    for (const m of readFileSync(join(root, rel), "utf8").matchAll(/(?:from|import)\s*"(\.{1,2}\/[^"]+)"/g)) walk(join(dirname(rel), m[1]).replace(/\\/g, "/"));
+  };
+  walk("entry.mjs");
+  const eager = [...seen.values()].reduce((a, b) => a + b, 0);
+  console.log(`bundle: eager total (entry + ${seen.size - 1} static chunks)  ${kb(eager)}`);
   if (eager > BUDGET) { console.error(`bundle: first load ${kb(eager)} exceeds ${kb(BUDGET)}`); return true; }
   return false;
 }

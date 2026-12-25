@@ -134,20 +134,10 @@ textarea.g-input{resize:vertical}
 .g-gaugev{font-size:15px;font-weight:600;fill:var(--g-strong)}
 .g-segbar{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:2px}
 .g-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}.g-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
-.g-cal{display:flex;flex-direction:column;gap:8px}.g-calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
-.g-calhead{text-align:center}.g-calday{min-height:56px;border-radius:4px;background:var(--g-elev);padding:3px 4px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.g-calday.out{opacity:.45}.g-calev{font-size:11px;line-height:14px;border-left:2px solid;padding-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g-heat{width:100%;max-height:120px}
 .g-codebox{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
 .g-codelang{position:absolute;right:36px;top:8px;font-size:11px;color:var(--g-faint)}.g-copy{position:absolute;right:4px;top:4px}
 .k-k{color:#8250df}.k-s{color:#0a7a3d}.k-n{color:#b35900}.k-c{color:var(--g-faint);font-style:italic}
 .g-lined .g-ln::before{content:attr(data-n);display:inline-block;width:3em;margin-right:12px;text-align:right;color:var(--g-faint)}
-.g-diff span{display:block}.d-a{background:color-mix(in srgb,var(--g-good) 14%,transparent)}.d-d{background:color-mix(in srgb,var(--g-bad) 12%,transparent)}.d-h{color:var(--g-accent)}
-.g-diagram{overflow-x:auto}.g-diagram svg{max-width:100%;height:auto}
-.g-chart{width:100%;max-height:260px;display:block;overflow:visible}.g-pie{max-width:200px;align-self:center}
-.g-axis line,.g-axis polygon{stroke:var(--g-border-soft);stroke-width:1}.g-axis text,.g-axis-t{font-size:9px;fill:var(--g-dim)}
-.g-funnel{display:flex;flex-direction:column;gap:2px;font-size:12px}.g-funnel>div{height:14px;border-radius:3px}
-.g-heatmap{display:grid;gap:2px;align-items:center;font-size:11px}.g-hcell{display:block;height:18px;border-radius:3px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 :host([data-motion=off]) *{animation:none!important;transition:none!important}
 /* Tone classes last so they win over base colors at equal specificity. */

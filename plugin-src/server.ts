@@ -6,7 +6,7 @@
 import { serveBridge, type BridgeHost } from "@genui/bridge/server";
 import { settingsOf, type InstructionMode } from "@genui/bridge";
 import { referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
-import gallery from "virtual:gallery";
+import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
 
@@ -118,7 +118,7 @@ export default {
   activate(host: Host) {
     let data: GalleryData | null = null;
     const stopBridge = serveBridge(host, {
-      gallery: () => (data ??= galleryData(gallery)),
+      gallery: () => (data ??= galleryData(gallery, apps)),
       check: async (spec) => checkSpec(host, spec),
     });
     const tools = syncTools(host);

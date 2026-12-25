@@ -24,10 +24,17 @@ export function lazyRenderer(load: () => Promise<Renderer>): Renderer {
   };
 }
 
-register({ Chart: lazyRenderer(() => import("./chart").then((m) => m.Chart)) });
+/** A lazy renderer plus its chunk's own CSS. */
+const styled = (Inner: Renderer, css: string): Renderer => ({ props }) => <><style>{css}</style><Inner props={props} /></>;
+
 register({
-  Calendar: lazyRenderer(() => import("./calendar").then((m) => m.Calendar)),
-  CalendarHeatmap: lazyRenderer(() => import("./calendar").then((m) => m.CalendarHeatmap)),
+  Diff: lazyRenderer(() => import("./diagram").then((m) => styled(m.Diff, m.CSS))),
+  Diagram: lazyRenderer(() => import("./diagram").then((m) => styled(m.Diagram, m.CSS))),
+});
+register({ Chart: lazyRenderer(() => import("./chart").then((m) => styled(m.Chart, m.CSS))) });
+register({
+  Calendar: lazyRenderer(() => import("./calendar").then((m) => styled(m.Calendar, m.CSS))),
+  CalendarHeatmap: lazyRenderer(() => import("./calendar").then((m) => styled(m.CalendarHeatmap, m.CSS))),
 });
 
 // Phase 7 groups: one chunk per group, loaded when a block first uses one of its components.
