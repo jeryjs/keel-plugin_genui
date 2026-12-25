@@ -36,6 +36,16 @@ describe("reply text", () => {
   });
 });
 
+/** Polls until `get` returns something: lazy chunks render a moment after mount. */
+async function until<T>(get: () => T | null | undefined, tries = 100): Promise<T> {
+  for (let i = 0; i < tries; i++) {
+    const value = get();
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("timed out waiting for a lazy component");
+}
+
 describe("Queue and Other reach the composer draft", () => {
   it("a Queue button drafts without sending", async () => {
     const queue = vi.fn(), send = vi.fn();
@@ -49,7 +59,7 @@ describe("Queue and Other reach the composer draft", () => {
   it("Other: Add to reply queues, Send answers", async () => {
     const queue = vi.fn(), send = vi.fn();
     const root = await mount('Row([Button("A"), Other()])', browserAdapter({ queue, send }));
-    button(root, "Other…").click();
+    (await until(() => button(root, "Other…"))).click(); // Other loads as a lazy chunk
     await tick();
     type(root.querySelector("textarea"), "use redis");
     await tick();

@@ -47,3 +47,5 @@ group(() => import("./evidence"), "Acceptance Compare Transcript Provenance");
 group(() => import("./project"), "Changes Commits PullRequest Environments Threads");
 group(() => import("./media"), "ImageSearch Gallery Map Hotspots");
 group(() => import("./three"), "Scene Shader");
+
+register({ Other: lazyRenderer(() => import("./other").then((m) => m.Other)) });
