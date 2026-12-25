@@ -63,6 +63,8 @@ export interface ParamSpec {
    * line, for every component that takes it (`source:`).
    */
   readonly unlisted?: true;
+  /** Required, but the catalog's repairProps may supply it from an obvious alias when it is left out. */
+  readonly inferred?: true;
 }
 
 export interface ComponentSpec {
@@ -259,4 +261,13 @@ export interface Catalog {
     props: Readonly<Record<string, Value>>,
     data: DataLookup,
   ) => Record<string, Value> | undefined;
+  /**
+   * Deterministic fixes for props a model commonly leaves out where an obvious
+   * alias exists (Decision criteria from the options' score keys). Each fix is
+   * reported as an `auto-fixed:` warning. Undefined: nothing to fix.
+   */
+  readonly repairProps?: (
+    type: string,
+    props: Readonly<Record<string, Value>>,
+  ) => { readonly props: Readonly<Record<string, Value>>; readonly fixes: readonly string[] } | undefined;
 }

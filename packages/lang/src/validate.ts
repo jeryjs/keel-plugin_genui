@@ -116,16 +116,27 @@ export function stateMismatch(label: string, param: ParamSpec, state: string, ki
  * boolean where text is. Models often declare `$picked = ""` for a Checklist;
  * reading it this way keeps the UI working instead of failing it.
  */
+/** Numeric text (`"42"`, `" -1.5 "`): read as a number where one is needed. */
+export const numericText = (value: unknown): value is string => typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value);
+
 export function coerceState(holds: StateKind | undefined, value: Value): Value | undefined {
   const scalar = typeof value === "string" || typeof value === "number" || typeof value === "boolean";
   if (holds === "list" && scalar) return value === "" ? [] : [value];
-  if (holds === "number" && typeof value === "string" && /^\s*-?\d+(\.\d+)?\s*$/.test(value)) return Number(value);
+  if (holds === "number" && numericText(value)) return Number(value);
   if (holds === "text" && (typeof value === "number" || typeof value === "boolean")) return String(value);
   return undefined;
 }
 
 /** Params whose literal arguments can be type-checked before evaluation. */
 const LITERAL_KINDS: Partial<Record<ParamKind, Kind>> = { list: "list", number: "number", boolean: "boolean" };
+
+/**
+ * Literal slips evaluation auto-fixes (Interpreter.param), so they are not
+ * errors here: one item where a list goes, numeric text where a number goes.
+ */
+function repairable(kind: ParamKind, slot: Expr, got: Kind): boolean {
+  return (kind === "list" && got !== "null") || (kind === "number" && slot.type === "literal" && numericText(slot.value));
+}
 
 /** The kind an expression always evaluates to, when knowable without evaluating it. */
 function staticKind(expr: Expr): Kind | undefined {
@@ -770,7 +781,14 @@ class Validator {
       this.diagnostics.report(expr.args[spec.params.length].pos, `too many arguments: ${sig}`);
     }
     for (const arg of expr.named) {
-      const index = spec.params.findIndex((param) => param.name === arg.name);
+      let index = spec.params.findIndex((param) => param.name === arg.name);
+      if (index < 0) {
+        // Auto-fix: a name that differs from a param only in case (`Label:` for `label:`).
+        index = spec.params.findIndex((param) => param.name.toLowerCase() === arg.name.toLowerCase());
+        if (index >= 0 && slots[index] === undefined) {
+          this.diagnostics.report(arg.pos, `auto-fixed: read \`${arg.name}:\` as \`${spec.params[index].name}:\``, "warning");
+        }
+      }
       if (index < 0) {
         const hint = didYouMean(arg.name, spec.params.map((param) => param.name));
         const why =
@@ -787,7 +805,7 @@ class Validator {
     spec.params.forEach((param, index) => {
       const slot = slots[index];
       if (slot === undefined) {
-        if (!param.optional) this.diagnostics.report(expr.pos, `\`${expr.name}\` is missing \`${param.name}\`: ${sig}`);
+        if (!param.optional && !param.inferred) this.diagnostics.report(expr.pos, `\`${expr.name}\` is missing \`${param.name}\`: ${sig}`);
       } else {
         this.checkParam(expr.name, param, slot);
       }
@@ -812,7 +830,7 @@ class Validator {
     }
     const wanted = LITERAL_KINDS[param.kind];
     const got = staticKind(slot);
-    if (wanted !== undefined && got !== undefined && got !== wanted && !(got === "null" && (param.optional || param.nullable))) {
+    if (wanted !== undefined && got !== undefined && got !== wanted && !(got === "null" && (param.optional || param.nullable)) && !repairable(param.kind, slot, got)) {
       this.diagnostics.report(slot.pos, `${label} needs ${EXPECTED[param.kind]}, got ${DESCRIPTIONS[got]}`);
     }
     if (param.kind === "enum" && slot.type === "literal" && !(slot.value === null && param.optional)) {

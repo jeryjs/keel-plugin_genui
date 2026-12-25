@@ -477,7 +477,7 @@ export const COMPONENTS = {
     group: "Manage",
     params: [
       { name: "options", kind: "list" },
-      { name: "criteria", kind: "list" },
+      { name: "criteria", kind: "list", inferred: true },
       comments,
     ],
   },

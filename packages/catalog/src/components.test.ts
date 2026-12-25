@@ -134,11 +134,12 @@ describe("binding checks", () => {
     ]);
   });
 
-  it("reject Steps items that are not a list", () => {
-    expect(errors(`Steps("Design, Build")`)).toEqual(["`Steps` items needs a list, got text"]);
+  it("wrap one Steps item that is not a list (auto-fixed, spec 10)", () => {
+    expect(compile(`Steps("Design, Build")`).diagnostics.filter((d) => d.severity === "error")).toEqual([]);
     const { roots, messages } = render(`items = {title: "Design"}\nSteps(items)`);
-    expect(roots[0].type).toBe("Error");
-    expect(messages).toEqual(["Steps items needs a list, got an object"]);
+    expect(roots[0].type).toBe("Steps");
+    expect(roots[0].props.items).toEqual([{ title: "Design" }]);
+    expect(messages).toEqual(["auto-fixed: Steps items needs a list; wrapped an object in one"]);
   });
 });
 

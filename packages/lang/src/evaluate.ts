@@ -9,6 +9,7 @@ import {
   ACTION_SPECS,
   ARROW_ONLY,
   coerceState,
+  numericText,
   DESCRIPTIONS,
   EXPECTED,
   LAMBDA_METHODS,
@@ -174,7 +175,11 @@ function fmt(value: number, digits: number | undefined): string {
 
 /** The expression passed for `params[index]`, positionally or by name. */
 function argument(call: CallExpr, params: readonly ParamSpec[], index: number): Expr | undefined {
-  return index < call.args.length ? call.args[index] : call.named.find((arg) => arg.name === params[index].name)?.value;
+  if (index < call.args.length) return call.args[index];
+  const name = params[index].name;
+  // A name differing only in case is read as the param (validate reports the auto-fix).
+  const loose = (arg: CallExpr["named"][number]) => arg.name.toLowerCase() === name.toLowerCase() && !params.some((param) => param.name === arg.name);
+  return (call.named.find((arg) => arg.name === name) ?? call.named.find(loose))?.value;
 }
 
 interface Scope {
@@ -485,6 +490,14 @@ class Interpreter {
         const value = this.param(param, arg, scope, `${call.name} ${param.name}`, key);
         if (value !== undefined) props[param.name] = value;
       });
+      const repair = this.program.catalog.repairProps?.(type, props);
+      if (repair !== undefined) {
+        for (const fix of repair.fixes) this.fixed(call.pos, fix, null);
+        Object.assign(props, repair.props);
+      }
+      for (const param of spec.params) {
+        if (param.inferred && props[param.name] === undefined) throw new RuntimeError(call.pos, `${type} is missing ${param.name}`);
+      }
       if (this.program.catalog.sourced?.has(type) && props.source === undefined) {
         const from = this.loadedFrom(call, spec);
         if (from.length > 0) props.loadedFrom = from;
@@ -550,6 +563,7 @@ class Interpreter {
         break;
       case "number":
         if (typeof value === "number") return value;
+        if (numericText(value)) return this.fixed(arg.pos, `${label} needs a number; read the text "${value.trim()}" as one`, Number(value));
         break;
       case "boolean":
         if (typeof value === "boolean") return value;
@@ -562,6 +576,8 @@ class Interpreter {
       }
       case "list":
         if (isList(value)) return value;
+        // One item where a list goes (an object, a text, a component): the list of it.
+        if (value !== null) return this.fixed(arg.pos, `${label} needs a list; wrapped ${describe(value)} in one`, [value]);
         break;
       case "series": {
         const isNumbers = (item: Value) => isList(item) && item.every((n) => typeof n === "number" || n === null);
@@ -580,6 +596,12 @@ class Interpreter {
         return value;
     }
     throw new RuntimeError(arg.pos, `${label} needs ${EXPECTED[param.kind]}, got ${describe(value)}`);
+  }
+
+  /** Reports a deterministic repair as an `auto-fixed:` warning and returns the repaired value. */
+  private fixed(pos: CallExpr["pos"], what: string, value: Value): Value {
+    this.diagnostics.report(pos, "auto-fixed: " + what, "warning");
+    return value;
   }
 
   /** Flattens children: strings/numbers become Text nodes, null/false are dropped. */
@@ -847,8 +869,8 @@ class Interpreter {
   }
 }
 
-/** `$state` initial values in declaration order; an initializer that fails yields null. */
-export function initialState(program: Program, data = NO_DATA): Record<string, Value> {
+/** `$state` initial values in declaration order; an initializer that fails yields null (its error goes to `diagnostics` when given). */
+export function initialState(program: Program, data = NO_DATA, diagnostics?: Diagnostic[]): Record<string, Value> {
   const values: Record<string, Value> = {};
   const interpreter = new Interpreter(program, values, data);
   for (const decl of program.states) {
@@ -859,6 +881,7 @@ export function initialState(program: Program, data = NO_DATA): Record<string, V
       values[decl.name] = null;
     }
   }
+  diagnostics?.push(...interpreter.diagnostics.items);
   return values;
 }
 

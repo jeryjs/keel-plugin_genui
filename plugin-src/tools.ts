@@ -81,6 +81,8 @@ export async function checkSpec(host: BridgeHost, spec: string): Promise<ToolRes
 
   const initial = evaluate(program, state, data, sources);
   const errors = initial.diagnostics.filter((d: Diagnostic) => d.severity === "error");
+  const fixes = initial.diagnostics.filter((d: Diagnostic) => d.severity === "warning");
+  if (fixes.length > 0) lines.push("Auto-fixed when rendered (write it this way next time):\n" + formatDiagnostics(fixes));
   if (errors.length > 0) problems.push("Renders with errors:\n" + formatDiagnostics(errors));
   const probes = probeInteractions(program, state, initial, data, sources);
   for (const f of probes.failures) problems.push(`${f.probe.describe}: ${formatDiagnostics(f.diagnostics)}`);

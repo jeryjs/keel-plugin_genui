@@ -2,6 +2,7 @@
 // The genui component catalog, and the language bound to it.
 import { compile as compileWith, compileStreaming as compileStreamingWith, type Catalog } from "@genui/lang";
 import { COMPONENTS } from "./catalog";
+import { repairProps } from "./repairs";
 
 
 export * from "./catalog";
@@ -16,6 +17,7 @@ export const CATALOG: Catalog = {
   proseCalls: PROSE_CALLS,
   sourced: new Set(["Table", "Chart", "Metric"]),
   literalPaths: new Map([["Snippet", "path"]]),
+  repairProps,
 };
 
 /** `compile` from @genui/lang against this catalog. */

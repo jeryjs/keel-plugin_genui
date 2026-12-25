@@ -19,6 +19,23 @@ function mount(code: string, host = browserAdapter()): ShadowRoot {
 }
 
 describe("renderBlock", () => {
+  it("shows an error no node carries under the parts that rendered (no silent drop)", async () => {
+    const root = mount('$n = 1 - "a"\nCard("Hi", [Text("good part")])');
+    await tick();
+    expect(root.textContent).toContain("good part");
+    expect(root.querySelector(".g-diag")?.textContent).toMatch(/-/);
+  });
+
+  it("shows a collapsed auto-fixed footnote listing the repairs", async () => {
+    const root = mount('Card("Pick", [Decision({name: "Workers", scores: {Latency: 9, Cost: 8}})])');
+    await tick();
+    const note = root.querySelector("details.g-fix");
+    expect(note).not.toBeNull();
+    expect(note!.hasAttribute("open")).toBe(false);
+    expect(note!.textContent).toMatch(/criteria were missing/);
+    expect(root.querySelector(".g-diag")).toBeNull();
+  });
+
   it("renders layout and content inside a shadow root", () => {
     const root = mount('Card("Hi", [Text("**bold**"), Badge("ok", "good")])');
     expect(root.querySelector(".g-card .g-title")?.textContent).toBe("Hi");

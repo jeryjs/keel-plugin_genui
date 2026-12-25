@@ -39,7 +39,7 @@ export function Block({ code, storeKey, host, keyed = true }: BlockProps) {
   }
   return (
     <>
-      <Live program={compiled.program} code={code} complete={compiled.complete && keyed} keyed={keyed} storeKey={storeKey} host={host} />
+      <Live program={compiled.program} notes={compiled.diagnostics} code={code} complete={compiled.complete && keyed} keyed={keyed} storeKey={storeKey} host={host} />
       {broken ? <Diagnostics items={compiled.diagnostics} /> : null}
     </>
   );
@@ -53,7 +53,7 @@ function Diagnostics({ items }: { items: readonly Diagnostic[] }) {
   return <pre class="g-diag" role="alert">{formatDiagnostics(shown) + (more > 0 ? `\n…and ${more} more` : "")}</pre>;
 }
 
-function Live({ program, code, complete, keyed, storeKey, host }: { program: Program; code: string; complete: boolean; keyed: boolean; storeKey: string; host: HostAdapter }) {
+function Live({ program, notes, code, complete, keyed, storeKey, host }: { program: Program; notes: readonly Diagnostic[]; code: string; complete: boolean; keyed: boolean; storeKey: string; host: HostAdapter }) {
   const record: BlockRecord = blockRecord(storeKey);
   const [, bump] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -62,7 +62,10 @@ function Live({ program, code, complete, keyed, storeKey, host }: { program: Pro
     current.listeners.add(listener);
     return () => void current.listeners.delete(listener);
   }, [storeKey]);
-  const initial = useMemo(() => initialState(program, record.data), [program, record.data]);
+  const [initial, startErrors] = useMemo(() => {
+    const out: Diagnostic[] = [];
+    return [initialState(program, record.data, out), out] as const;
+  }, [program, record.data]);
   const runtimeFor = useCallback(() => ensureRuntime(blockRecord(storeKey), program, code, host), [storeKey, program, code, host]);
   // Queries start once the block is complete, never on a half-written prefix.
   useEffect(() => {
@@ -102,15 +105,37 @@ function Live({ program, code, complete, keyed, storeKey, host }: { program: Pro
   );
   const sources = record.live?.code === code ? record.live.runtime.snapshot() : {};
   const { roots, diagnostics } = evaluate(program, state, record.data, sources);
-  const errors = diagnostics.filter((d) => d.severity === "error");
+  // Errors no Error node shows (a failed $state initializer, a part a renderer dropped) go under the card.
+  const shown = new Set<string>();
+  errorNodes(roots, shown);
+  const loose = [...startErrors, ...diagnostics].filter((d) => d.severity === "error" && !shown.has(d.message));
+  const fixes = [...new Set([...notes, ...diagnostics].filter((d) => d.message.startsWith(FIXED)).map((d) => d.message.slice(FIXED.length)))];
   return (
     <RuntimeContext.Provider value={runtime}>
       <div class="g-root">
         <RenderNodes nodes={roots} isolate />
-        {roots.length === 0 && errors.length > 0 ? <Diagnostics items={errors} /> : null}
+        {loose.length > 0 ? <Diagnostics items={loose} /> : null}
+        {fixes.length > 0 ? (
+          <details class="g-fix">
+            <summary>auto-fixed</summary>
+            {fixes.map((fix) => <div key={fix}>{fix}</div>)}
+          </details>
+        ) : null}
       </div>
     </RuntimeContext.Provider>
   );
+}
+
+const FIXED = "auto-fixed: ";
+
+/** Collects the messages of the Error nodes in `value` (roots and their props). */
+function errorNodes(value: unknown, into: Set<string>): void {
+  if (Array.isArray(value)) for (const item of value) errorNodes(item, into);
+  else if (typeof value === "object" && value !== null) {
+    const node = value as { kind?: unknown; type?: unknown; props?: Record<string, unknown> };
+    if (node.kind === "node" && node.type === "Error") into.add(String(node.props?.message));
+    else for (const item of Object.values(node.kind === "node" ? (node.props ?? {}) : node)) errorNodes(item, into);
+  }
 }
 
 function stateOf(record: BlockRecord, initial: Record<string, Value>): Record<string, Value> {
