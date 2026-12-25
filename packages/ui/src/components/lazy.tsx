@@ -29,3 +29,8 @@ register({
   Calendar: lazyRenderer(() => import("./calendar").then((m) => m.Calendar)),
   CalendarHeatmap: lazyRenderer(() => import("./calendar").then((m) => m.CalendarHeatmap)),
 });
+
+// Phase 7 groups: one chunk per group, loaded when a block first uses one of its components.
+const group = (load: () => Promise<Record<string, unknown>>, names: string) =>
+  register(Object.fromEntries(names.split(" ").map((name) => [name, lazyRenderer(() => load().then((m) => m[name] as Renderer))])));
+group(() => import("./widgets"), "Timer Quiz Flashcards Walkthrough");
