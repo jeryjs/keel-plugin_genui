@@ -17,7 +17,8 @@ export type { ArrowExpr, BinaryOperator, CallExpr, DataSource, Decl, Expr, Named
 export { DiagnosticList, type Pos } from "./diagnostics";
 export * from "./spec";
 export * from "./types";
-export { collectLoads, dataKey, loadPath, loadsReached, type DataLookup, type DataRequest, type LoadedData } from "./load";
+export { collectLoads, dataKey, languageOf, loadPath, loadsReached, MAX_SNIPPET_LINES, parseDataFile, snippetLines, snippetRangeError, type DataLookup, type DataRequest, type LoadedData, type SnippetLines } from "./load";
+export { JUnitError, parseXml, readJUnit } from "./junit";
 export { evaluate, initialState, isPlainObject, sourceArgs } from "./evaluate";
 export { MAX_PROBES, PROBE_ERROR, probeInteractions, sourceProbes, type Probe, type ProbeFailure, type ProbeReport } from "./probe";
 export { DataRuntime, stableKey, type AbortControllerLike, type AbortSignalLike, type DataHost, type DataRuntimeOptions, type DataTimers, type ForwardAction } from "./runtime";

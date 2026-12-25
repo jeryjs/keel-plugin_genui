@@ -1,0 +1,14 @@
+{
+  // Ported upstream parsers, kept as written: upstream compiles without
+  // noUncheckedIndexedAccess. No DOM lib, so they stay pure.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../../../.tsbuild/ui-parsers",
+    "rootDir": ".",
+    "lib": ["ES2023"],
+    "noUncheckedIndexedAccess": false,
+    "tsBuildInfoFile": "../../../../.tsbuild/ui-parsers.tsbuildinfo"
+  },
+  "include": ["."],
+  "references": [{ "path": "../../../lang" }, { "path": "../../../catalog" }]
+}

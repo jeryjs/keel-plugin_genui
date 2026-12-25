@@ -19,6 +19,12 @@
     },
     {
       "path": "../catalog"
+    },
+    {
+      "path": "src/parsers"
     }
+  ],
+  "exclude": [
+    "src/parsers"
   ]
 }

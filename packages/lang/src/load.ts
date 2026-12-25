@@ -4,6 +4,8 @@
 // `Snippet("path", from, to)` shows lines of a file the same way.
 import type { Expr, Program } from "./ast";
 import type { Pos } from "./diagnostics";
+import { JUnitError, readJUnit } from "./junit";
+import { LIMITS } from "./spec";
 import type { Value } from "./types";
 
 export type LoadedData = { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly error: string };
@@ -181,3 +183,238 @@ export function loadsReached(program: Program, exprs: readonly Expr[]): string[]
 
 /** Reads one fetched file: parsed (`Load`) or raw text (`raw`); undefined while still loading. */
 export type DataLookup = (path: string, raw: boolean) => LoadedData | undefined;
+
+// Ported from ComicBit/bb-plugin-genui core/data.ts (Apache-2.0): Snippet slicing and Load's file parsers.
+/** The lines a Snippet shows, or a user-facing reason it cannot show them. */
+export type SnippetLines = { readonly code: string; readonly error: null } | { readonly code: null; readonly error: string };
+
+/** Why `from`/`to` cannot address lines, or null; checked before the file arrives. */
+export function snippetRangeError(from: number | null, to: number | null): string | null {
+  for (const [name, line] of [["from", from], ["to", to]] as const) {
+    if (line !== null && (!Number.isInteger(line) || line < 1)) return `\`${name}\` must be a line number (1 or more), got ${line}`;
+  }
+  if (from !== null && to !== null && from > to) return `\`from\` (${from}) is after \`to\` (${to})`;
+  return null;
+}
+
+/**
+ * Lines `from`..`to` of `text` (1-based, inclusive). `from` defaults to 1 and
+ * `to` to the last line; `to` is clamped to the file, and at most
+ * MAX_SNIPPET_LINES lines are returned.
+ */
+export function snippetLines(text: string, from: number | null, to: number | null): SnippetLines {
+  const rangeError = snippetRangeError(from, to);
+  if (rangeError !== null) return { code: null, error: rangeError };
+  const lines = text.split(/\r?\n/);
+  // A final newline ends the last line; it does not start another.
+  if (lines[lines.length - 1] === "") lines.pop();
+  if (lines.length === 0) return { code: null, error: "the file is empty" };
+  const start = from ?? 1;
+  if (start > lines.length) {
+    return { code: null, error: `the file has ${lines.length} line${lines.length === 1 ? "" : "s"}; \`from\` is ${start}` };
+  }
+  const end = Math.min(to ?? lines.length, lines.length, start + MAX_SNIPPET_LINES - 1);
+  return { code: lines.slice(start - 1, end).join("\n"), error: null };
+}
+
+const LANGUAGES: Readonly<Record<string, string>> = {
+  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx",
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+  py: "python", rb: "ruby", rs: "rust", go: "go", java: "java", kt: "kotlin", kts: "kotlin",
+  swift: "swift", m: "objective-c", c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp",
+  cs: "csharp", php: "php", scala: "scala", dart: "dart", lua: "lua", ex: "elixir", exs: "elixir",
+  erl: "erlang", hs: "haskell", clj: "clojure", zig: "zig", r: "r", jl: "julia", pl: "perl",
+  sh: "bash", bash: "bash", zsh: "bash", fish: "fish", ps1: "powershell",
+  json: "json", jsonc: "jsonc", jsonl: "json", yaml: "yaml", yml: "yaml", toml: "toml", ini: "ini", xml: "xml",
+  html: "html", htm: "html", css: "css", scss: "scss", less: "less", vue: "vue", svelte: "svelte", astro: "astro",
+  md: "markdown", mdx: "mdx", sql: "sql", graphql: "graphql", gql: "graphql", proto: "protobuf",
+  tf: "hcl", hcl: "hcl", nix: "nix", diff: "diff", patch: "diff", csv: "csv", txt: "text",
+};
+
+const FILE_NAMES: Readonly<Record<string, string>> = {
+  dockerfile: "dockerfile",
+  makefile: "makefile",
+  gemfile: "ruby",
+  rakefile: "ruby",
+};
+
+/** The language of a file, by extension or well-known name; null if unknown. */
+export function languageOf(path: string): string | null {
+  const name = path.split(/[/\\]/).pop()?.toLowerCase() ?? "";
+  if (Object.hasOwn(FILE_NAMES, name)) return FILE_NAMES[name];
+  const extension = /\.([^.]+)$/.exec(name)?.[1];
+  return extension !== undefined && Object.hasOwn(LANGUAGES, extension) ? LANGUAGES[extension] : null;
+}
+
+/**
+ * Parses file text by extension: .json (and .sarif, .har, which are JSON) -> JSON; .jsonl/.ndjson -> list of
+ * values (one per non-empty line); .csv/.tsv -> list of objects keyed by the
+ * header row (RFC 4180 quoting for csv; numeric-looking cells become numbers,
+ * empty cells null, true/false booleans); .xml -> a JUnit test report as the
+ * list `Tests` takes (any other XML is refused); anything else -> the text as a
+ * string. Lists longer than LIMITS.loadedListLength are an error. Objects whose
+ * `kind` is "node", "action" or "binding" anywhere in the data are an error
+ * (loaded data must never pose as interpreter values). Malformed input is
+ * { ok: false } with a short reason, never a throw.
+ */
+export function parseDataFile(path: string, text: string): LoadedData {
+  const body = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  const extension = /\.([^./\\]+)$/.exec(path)?.[1].toLowerCase();
+  let value: unknown;
+  try {
+    switch (extension) {
+      case "json":
+      case "sarif":
+      case "har":
+        value = JSON.parse(body);
+        break;
+      case "jsonl":
+      case "ndjson":
+        value = parseJsonLines(body);
+        break;
+      case "csv":
+        value = table(parseCsv(body));
+        break;
+      case "tsv":
+        value = table(body.split(/\r?\n/).filter((line) => line !== "").map((line) => line.split("\t")));
+        break;
+      case "xml":
+        value = readJUnit(body);
+        break;
+      default:
+        return { ok: true, value: body };
+    }
+  } catch (error) {
+    if (error instanceof DataError || error instanceof JUnitError) return { ok: false, error: error.message };
+    // Only JSON.parse of a .json file gets here: SyntaxError, or RangeError for deep nesting.
+    return { ok: false, error: `invalid JSON: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const problem = check(value);
+  if (problem !== null) return { ok: false, error: problem };
+  // check() walked every node: JSON and table cells are scalars, lists and plain objects.
+  const checked = value as Value;
+  return { ok: true, value: checked };
+}
+
+/** A malformed-input reason, already phrased for the user. */
+class DataError extends Error {}
+
+function parseJsonLines(text: string): unknown[] {
+  const values: unknown[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (line.trim() === "") return;
+    try {
+      values.push(JSON.parse(line));
+    } catch {
+      throw new DataError(`line ${index + 1} is not valid JSON`);
+    }
+  });
+  return values;
+}
+
+/** RFC 4180 records: `"` quotes a field, `""` escapes a quote, quoted fields may hold commas and newlines. */
+function parseCsv(text: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let line = 1;
+  let i = 0;
+  const endField = () => {
+    record.push(field);
+    field = "";
+  };
+  const endRecord = () => {
+    endField();
+    // Blank lines carry no record.
+    if (record.length > 1 || record[0] !== "") records.push(record);
+    record = [];
+  };
+  while (i < text.length) {
+    const char = text[i];
+    if (char === '"' && field === "") {
+      const start = line;
+      i++;
+      for (;;) {
+        if (i >= text.length) throw new DataError(`a quoted field starting on line ${start} never closes`);
+        if (text[i] === '"') {
+          if (text[i + 1] !== '"') break;
+          field += '"';
+          i += 2;
+        } else {
+          if (text[i] === "\n") line++;
+          field += text[i++];
+        }
+      }
+      i++;
+      const next = text[i];
+      if (next !== undefined && next !== "," && next !== "\n" && next !== "\r") {
+        throw new DataError(`unexpected text after a closing quote on line ${line}`);
+      }
+    } else if (char === ",") {
+      endField();
+      i++;
+    } else if (char === "\n" || char === "\r") {
+      endRecord();
+      i += char === "\r" && text[i + 1] === "\n" ? 2 : 1;
+      line++;
+    } else {
+      field += char;
+      i++;
+    }
+  }
+  if (field !== "" || record.length > 0) endRecord();
+  return records;
+}
+
+/** Header row + records → objects; cells are typed by `cell`. */
+function table(records: readonly string[][]): Record<string, Value>[] {
+  const [header, ...rows] = records;
+  if (header === undefined) return [];
+  const seen = new Set<string>();
+  for (const name of header) {
+    if (seen.has(name)) throw new DataError(`the header names column "${name}" twice`);
+    seen.add(name);
+  }
+  return rows.map((row, index) => {
+    if (row.length > header.length) {
+      throw new DataError(`row ${index + 1} has ${row.length} cells; the header has ${header.length}`);
+    }
+    // fromEntries defines own properties, so a `__proto__` column stays plain data.
+    return Object.fromEntries(header.map((name, column) => [name, cell(row[column] ?? "")]));
+  });
+}
+
+const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?$/;
+
+/** Numbers (JSON syntax, so "007" stays text), true/false, empty → null; anything else stays text. */
+function cell(text: string): Value {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  if (NUMBER.test(trimmed)) return Number(trimmed);
+  const lower = trimmed.toLowerCase();
+  if (lower === "true" || lower === "false") return lower === "true";
+  return text;
+}
+
+/** Why parsed data cannot be a Value, or null. Iterative, so deep nesting cannot overflow the stack. */
+function check(root: unknown): string | null {
+  if (Array.isArray(root) && root.length > LIMITS.loadedListLength) {
+    return `the file has ${root.length} rows; the limit is ${LIMITS.loadedListLength}`;
+  }
+  const pending: unknown[] = [root];
+  while (pending.length > 0) {
+    const value = pending.pop();
+    if (Array.isArray(value)) {
+      if (value.length > LIMITS.loadedListLength) {
+        return `a list in the file has ${value.length} items; the limit is ${LIMITS.loadedListLength}`;
+      }
+      for (const item of value) pending.push(item);
+    } else if (typeof value === "object" && value !== null) {
+      if ("kind" in value && (value.kind === "node" || value.kind === "action" || value.kind === "binding" || value.kind === "function")) {
+        return `\`kind: "${value.kind}"\` is reserved; loaded data cannot use it`;
+      }
+      for (const item of Object.values(value)) pending.push(item);
+    }
+  }
+  return null;
+}
