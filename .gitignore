@@ -5,3 +5,6 @@ dist/
 coverage/
 *.log
 .env*
+.tsbuild/
+plugin/index.mjs
+plugin/client/

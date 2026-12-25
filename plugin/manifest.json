@@ -1,0 +1,24 @@
+{
+  "apiVersion": 2,
+  "id": "genui",
+  "name": "Generative UI",
+  "nameEn": "Generative UI",
+  "version": "0.1.0",
+  "description": "Agents answer with live, interactive cards rendered inline in chat.",
+  "descriptionEn": "Agents answer with live, interactive cards rendered inline in chat.",
+  "icon": "▦",
+  "server": "index.mjs",
+  "client": "client/entry.mjs",
+  "permissions": [
+    "ui",
+    "chat",
+    "tools",
+    "storage",
+    "net"
+  ],
+  "view": false,
+  "renderers": [
+    "ui"
+  ],
+  "agentToolsDefaultOn": true
+}
