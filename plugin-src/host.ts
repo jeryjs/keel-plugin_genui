@@ -2,6 +2,7 @@
 // sender's active conversation), Queue into the composer draft, Diagram with
 // Keel's own mermaid, Query/Mutation/Load through the bridge. No Keel patches.
 import { bridgeFor, type BridgeContext } from "@genui/bridge/client";
+import { isPush } from "@genui/bridge";
 import { browserAdapter, setUiSettings, type HostAdapter } from "@genui/ui";
 
 interface WebUiHost {
@@ -56,13 +57,30 @@ const SYNCED = new WeakSet<object>();
 export function syncSettings(bridge: { settings(): Promise<unknown>; onSettings(listener: (s: unknown) => void): () => void; onCompose?(listener: (text: string) => void): () => void }): void {
   if (SYNCED.has(bridge)) return;
   SYNCED.add(bridge);
-  // /genui on engines host.prompt can't reach: the server asks this tab to send through its composer.
-  bridge.onCompose?.((text) => void composeAndSubmit(text));
   const apply = (s: unknown) => {
     if (typeof s === "object" && s !== null) setUiSettings(s as Record<string, unknown>);
   };
   bridge.onSettings(apply);
   bridge.settings().then(apply, () => {});
+}
+
+/** Keel's window event carrying server pushes to plugin clients. */
+export const PLUGIN_DATA_EVENT = "pi-web-ui:plugin-data";
+
+/**
+ * /genui on engines host.prompt can't reach: the server pushes "compose" and this tab sends it
+ * through its composer. Listens on Keel's window event, so it works before any card has rendered
+ * (the manifest's preload loads this module at startup). Returns unsubscribe.
+ */
+export function listenForCompose(pluginId: string, target: EventTarget = globalThis as unknown as EventTarget, submit: (text: string) => unknown = composeAndSubmit): () => void {
+  const onData = (event: Event) => {
+    const detail = (event as CustomEvent<{ pluginId?: unknown; payload?: unknown }>).detail;
+    if (detail?.pluginId !== pluginId || !isPush(detail.payload) || detail.payload.push !== "compose") return;
+    submit(detail.payload.data.text);
+  };
+  if (typeof target.addEventListener !== "function") return () => {};
+  target.addEventListener(PLUGIN_DATA_EVENT, onData);
+  return () => target.removeEventListener(PLUGIN_DATA_EVENT, onData);
 }
 
 /** Drafts `text` into Keel's composer and presses its Send button; false when either is missing. */

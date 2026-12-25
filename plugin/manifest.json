@@ -18,6 +18,7 @@
     "net"
   ],
   "view": false,
+  "preload": true,
   "renderers": [
     "ui",
     "app"

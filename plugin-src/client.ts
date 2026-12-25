@@ -1,5 +1,7 @@
 import { renderApp, renderBlock, type RenderContext } from "@genui/ui";
-import { keelAdapter } from "./host";
+import { keelAdapter, listenForCompose } from "./host";
+
+listenForCompose("genui");
 
 interface PageContext {
   readonly page?: string;
