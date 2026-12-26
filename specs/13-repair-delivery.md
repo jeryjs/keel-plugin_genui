@@ -1,6 +1,6 @@
 # 13-repair-delivery
 
-Status: [x] spec  [x] plan  [ ] code  [ ] verify  [ ] close
+Status: [x] spec  [x] plan  [x] code  [x] verify  [ ] close
 
 Owner reports after phase 12: auto-repair requests land in the composer as a draft and are not sent; the owner wants them sent automatically, ideally without a visible user turn, and wants as many render-time fixes as possible. pi and opencode (local Qwen) are confirmed passing; no retest needed.
 
@@ -47,4 +47,14 @@ New agent-browser tab (`--auto-connect tab new`), other tabs untouched, plugin r
 typecheck, test, build, verify; first load ≤ 150 KB (now 149.5; new client code in lazy chunks); always-on prompt ≤ 4,000 tokens (now 2,300). No budget raised.
 
 ## Results
-_to fill in_
+- Delivery: no hidden route exists (see 1a). pi → host.prompt (visible `[genui auto-repair]` turn); KEEL and bridged engines → compose-and-submit in the reply's tab. Request text is now about 100 chars plus diagnostics.
+- Compose submit: new lazy chunk `plugin-src/submit.ts` (1.3 KB). It finds `button.btn.send` (falling back to label/title in en and zh, then submit), waits for the draft and the enabled state, checks the draft cleared, retries once, then falls back to Enter. 6 tests.
+- Auto-fixes: `packages/catalog/src/fixes.ts`, an AST rewrite run through a new optional `rewrite` hook in lang's `compile`. The browser loads it lazily only for a settled failing block (11.2 KB chunk); the server's strict compile (auto-repair, ui_check) always applies it.
+  - Classes found: the 10 in §2, plus 5 mined from .scratch/e2e (`.sort()`, `JSON.parse`, `.pop()`, `.localeCompare()`, `String()`). Before this phase 6 of the 10 already rendered (JS methods case 3a, table objects, single row, bare series, multiple roots, Image src) and `Math.x`/`Object.x` were already read by the parser.
+  - Now repaired: input with no `$state`, undeclared reads, arg aliases (onClick/onPress→action, color→tone, title↔label), tone synonyms, Chart/Button enum tables, `[{name,data}]` series, series length pad/trim (labelled chart types only), string action→Send, nested fence, component aliases (Column, Paragraph, Heading→bold Text, Alert, …), `.pop()`, `String()`, `.toString()`, `.charAt`, `.substring`, `.replaceAll`. That is all 10 spec classes plus 2 of the 5 mined JS classes.
+  - Precise messages instead (no exact equivalent): `.sort()`, `.reverse()`, `.localeCompare()`, `JSON`, `Date`, in-place list methods, `.reduce`, `.forEach`.
+  - Corpus `repairs-corpus.test.ts`: 42 tests; plus 1 block test for the lazy fallback.
+- Live (Keel 0.138, pi, project keel-genui, new agent-browser tab t9, plugin rescanned):
+  - Nemotron 3.5 Super VL: twice it wrote the fence as a bare ``` with `ui` on the next line (confirmed in the pi transcript), so Keel never routed the block to the plugin. Not testable on this model.
+  - DeepSeek V4.1 Flash via TokenHarbor: `Card("x", [Radio("a", ["A","B"]), Text($missing)])` rendered with no round-trip and both fixes in the footnote (phase13-02-fixable.png). An unfixable `Sparkle` block auto-sent `[genui auto-repair] …` through host.prompt as a visible turn; the draft was empty and the repaired reply rendered (phase13-03-repair.png).
+- Gates: typecheck, 905 tests, build, verify 139/139 + 1/1 app; first load 149.9 KB (≤150); always-on prompt 2,300 tokens (≤4,000).
