@@ -56,7 +56,7 @@ Live, no /genui, new tab, project keel-genui:
 - The chats changed no files (`git status` clean).
 - Bridge route: covered by unit tests (description = short line + reference, untruncated per internal-mcp.js tools/list); live check open until agy/opencode credentials work.
 - Tokens: always-on 2,300 o200k (2,221 before the tuning diff). The reference now rides once in ui_examples' description; KEEL no longer also gets a promptGuidelines copy (that would have been ~4,600). pi pays the same reference once through the marker.
-- /genui lengths: undefined chars on KEEL/agy/opencode/claude/codex, undefined on pi, undefined (full reference) on pi-acp, any engine with instructions command/off, or with --full.
+- /genui lengths: 46 chars on KEEL/agy/opencode/claude/codex, 79 on pi, 7,632 (full reference) on pi-acp, any engine with instructions command/off, or with --full.
 - Markers are globally on (Keel's defaults disable only notify/action/suggest); if the owner turns them off, pi needs /genui --full.
 - Flaky UI tests (Toggle, ListEditor, genui.answer) failed once under full-suite load and pass alone and on rerun; untouched by this phase.
 
