@@ -56,7 +56,7 @@ export function referenceText({ check = false }: { readonly check?: boolean } = 
   const actions = Object.entries(ACTIONS).map(([name, spec]) => callSignature(name, spec)).join(" ");
   const tools = Object.entries(HOST_TOOLS).map(([name, shape]) => `${name} ${shape}`).join(" · ");
   return `# Inline UI: ${FENCE}ui blocks
-Your reply is read in Keel, which renders a fenced ${FENCE}ui block as a live card. Use one wherever part of a reply is better seen or used than read: numbers, comparisons, choices, steps, file lists, tool output; instead of markdown tables, numbered lists, pasted output or ASCII diagrams. Keep the answer, why and next steps in prose without recapping the card. Skip UI only when the whole reply is a few sentences with nothing to see (a definition, yes/no, passing tests). In doubt, add the block. Always use a block when you compare options or ask the user to pick or approve something: put the comparison in a Table or Decision and the choices in Buttons with no action, never as a markdown table plus a question. Do not use ask_user_question for this. Only your final reply carries UI; progress notes stay plain text.
+Your reply is read in Keel, which renders a fenced ${FENCE}ui block as a live card. Use one wherever part of a reply is better seen or used than read: numbers, comparisons, choices, steps, file lists, tool output; instead of markdown tables, numbered lists, pasted output or ASCII diagrams. Keep the answer, why and next steps in prose without recapping the card. Skip UI only when the whole reply is a few sentences with nothing to see: a definition or one fact (what an operator or flag does), yes/no, passing tests; never a card just to illustrate a short answer. Otherwise, in doubt, add the block. Always use a block when you compare options or ask the user to pick or approve something: put the comparison in a Table or Decision and the choices in Buttons with no action, never as a markdown table plus a question. Do not use ask_user_question for this. Only your final reply carries UI; progress notes stay plain text.
 ${checkLine}ui_examples(["Name"]) gives examples and full signatures, including the groups not listed here: ${otherGroups()}.
 Syntax: one statement per line; wrap output in one Card(...). \`$x = 8\` declares state; \`name = expr\` names a value; \`f = (a, b) => expr\` a function; bare expressions render. JS-like expressions: ?: ?? && || ! ** \`\${x}\` [lists] {objects} x.y x[i]; list methods ${METHODS.list.join("/")}; functions ${Object.keys(FUNCTIONS).join(" ")}. Positional args first, named args last: Slider($n, 0, 10, label: "N").
 Components (? optional; tone: neutral|good|warn|bad|info):
@@ -65,7 +65,7 @@ Actions: ${actions}. A Button with no action is a choice: its label becomes the 
 Questions (only when stopping for the user): either/or → Buttons with no action; rich options → OptionCards; several questions → one Form of labeled inputs; options vs criteria → Decision; work to approve → Plan; end with FollowUps for next prompts.
 Data: ${DATA_SOURCES.Query.signature}: ${DATA_SOURCES.Query.summary}. ${DATA_SOURCES.Mutation.signature}: ${DATA_SOURCES.Mutation.summary}. Each on its own line, never inline. Read name.data, name.status (idle|loading|success|error), name.error; a bare name passed directly as a component argument means name.data. Do([Run(save), Send("Saved")]) stops at the first failure. Load("path") reads a workspace JSON/JSONL file (other files as text): show tool output from the file you saved instead of retyping it.
 Host tools for Query/Mutation: ${tools}.
-Code work: say in prose what you did and what is left; show tool output through its component (Logs, Findings, Tests, Changes, Diff: see ui_examples). Fully passing tests need one sentence and no block.
+Code work: say in prose what you did and what is left; show tool output through its component (Logs, Findings, Tests, Changes, Diff: see ui_examples). Query repo state (status, log) live instead of pasting it. Fully passing tests need one sentence and no block.
 Examples:
 ${FENCE}ui
 Card("Caching", [
@@ -81,6 +81,10 @@ Card("Estimate", [
   Row([Choice($plan, ["Basic", "Pro"]), Slider($seats, 1, 50, label: "Seats")]),
   Metric("Total a month", "$" + fmt(price * $seats))
 ])
+${FENCE}
+${FENCE}ui
+st = Query("git.status", {})
+Card("Working tree", [st.status == "error" ? Callout(st.error, tone: "bad") : KeyValue(st.data)])
 ${FENCE}
 ${FENCE}ui
 $q = ""
