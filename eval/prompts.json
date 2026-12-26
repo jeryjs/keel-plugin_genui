@@ -1,0 +1,28 @@
+{
+  "about": "Everyday coding prompts that never mention UI. expect: card = a finished reply should carry a ```ui/```app block; none = it should not. Each is sent once, with the suffix appended.",
+  "suffix": " Answer only, don't edit files.",
+  "prompts": [
+    { "id": "debug-trace", "class": "debugging", "expect": "card", "text": "My vitest run fails with \"TypeError: Cannot read properties of undefined (reading 'map')\" at summarize (plugin-src/usage.ts:150), at UsageTab (plugin-src/usage-tab.tsx:40), at renderComponent (preact). What are the likely causes and how do I narrow it down?" },
+    { "id": "debug-flaky", "class": "debugging", "expect": "card", "text": "A test passes locally but fails about one run in five on CI with a timeout. List the usual suspects in order of likelihood and what to check for each." },
+    { "id": "compare-state", "class": "comparing libraries", "expect": "card", "text": "Zustand, Jotai or Redux Toolkit for a mid-size React dashboard? I care about bundle size, devtools and learning curve." },
+    { "id": "compare-test", "class": "comparing libraries", "expect": "card", "text": "Vitest vs Jest vs node:test for a TypeScript monorepo, which should I pick?" },
+    { "id": "explain-repair", "class": "explaining code", "expect": "card", "text": "Walk me through how plugin-src/repair.ts decides when to ask the model to fix a block, step by step." },
+    { "id": "explain-flow", "class": "explaining code", "expect": "card", "text": "How does a ```ui block get from the model's reply to a rendered card in this repo? Trace the path through the packages." },
+    { "id": "git-status", "class": "git", "expect": "card", "text": "What's the state of my working tree right now, anything uncommitted?" },
+    { "id": "git-history", "class": "git", "expect": "card", "text": "Summarize the last 10 commits in this repo." },
+    { "id": "tests-run", "class": "test results", "expect": "card", "text": "Run the plugin-src tests and tell me how they did." },
+    { "id": "tests-coverage", "class": "test results", "expect": "card", "text": "Which test files in packages/lang have the most tests? Count them for me." },
+    { "id": "plan-export", "class": "planning a feature", "expect": "card", "text": "I want to add CSV export to the usage stats. Plan the work for me before I start." },
+    { "id": "plan-darkmode", "class": "planning a feature", "expect": "card", "text": "Plan adding a per-card theme override (light/dark) to the renderer. What would change and in what order?" },
+    { "id": "config-tsconfig", "class": "config change", "expect": "card", "text": "I want stricter TypeScript in this repo. Which tsconfig options should I turn on and what will each one break?" },
+    { "id": "config-vitest", "class": "config change", "expect": "card", "text": "How should I change vitest.config.ts to get coverage reports with a minimum threshold?" },
+    { "id": "perf-bundle", "class": "performance", "expect": "card", "text": "The client bundle is close to its 150 KB budget. Where is the weight and what could move to lazy chunks?" },
+    { "id": "perf-render", "class": "performance", "expect": "card", "text": "A card with a 2,000-row Table feels sluggish while typing in its filter Input. What are the options to speed it up?" },
+    { "id": "deps-audit", "class": "dependencies", "expect": "card", "text": "What dependencies does this repo have and are any of them outdated or risky?" },
+    { "id": "deps-add", "class": "dependencies", "expect": "card", "text": "Should I add date-fns, dayjs or just use Intl for formatting dates in cards?" },
+    { "id": "fact-node", "class": "quick fact", "expect": "none", "text": "What does the ?? operator do in JavaScript?" },
+    { "id": "fact-esm", "class": "quick fact", "expect": "none", "text": "What file extension makes Node treat a file as ESM regardless of package.json?" },
+    { "id": "yesno-const", "class": "yes/no", "expect": "none", "text": "Can a const array still be pushed to in JavaScript? One line." },
+    { "id": "yesno-await", "class": "yes/no", "expect": "none", "text": "Is top-level await allowed in .mjs files? Yes or no." }
+  ]
+}
