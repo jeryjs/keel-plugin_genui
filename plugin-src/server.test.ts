@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' }, apps: {} }));
-import plugin, { agentTools, commands, GALLERY_NOTICE, PROMPT_LIMIT, syncTools, teachText, type Host } from "./server";
+import plugin, { onRun, agentTools, commands, GALLERY_NOTICE, PROMPT_LIMIT, syncTools, teachText, type Host } from "./server";
 import { galleryData } from "./page-data";
 
 function fakeHost(settings: Record<string, unknown> = {}) {
@@ -134,5 +134,30 @@ describe("gallery data", () => {
     expect(d.examples["app:counter"]).toBe("<html>");
     expect(d.groups[0]).toBe("Layout");
     expect(d.groups.at(-1)).toBe("App");
+  });
+});
+
+describe("run_end → repair + usage", () => {
+  it("records the streamed reply once, marking a block auto-repair asked about and the reply answering it", async () => {
+    const { autoRepair, replyTracker } = await import("./repair");
+    const { usageStats, STORAGE_KEY } = await import("./usage");
+    const data: Record<string, unknown> = {};
+    const prompt = vi.fn(async () => ({ ok: true }));
+    const host = { getSettings: () => ({}), prompt, sendTo: vi.fn(), log: vi.fn(), getActiveConversation: () => ({ engine: "keel" }), storage: { get: (k: string, f?: unknown) => data[k] ?? f, set: async (k: string, v: unknown) => void (data[k] = v) } } as unknown as Host;
+    const repair = autoRepair(host), usage = usageStats(host), track = replyTracker();
+    const conv = { conversationId: "c", clientId: "t" };
+    const run = async (text: string) => {
+      await onRun({ type: "run_start", ...conv }, repair, usage, track, host);
+      await onRun({ type: "message_delta", ...conv, delta: text }, repair, usage, track, host);
+      await onRun({ type: "run_end", ...conv, text: "stale" }, repair, usage, track, host);
+    };
+    await run("```ui\nCard(\"x\", [Nope()])\n```");
+    await run("```ui\nCard(\"x\", [Text(\"ok\")])\n```");
+    expect(prompt).toHaveBeenCalledTimes(1);
+    const stored = data[STORAGE_KEY] as { engine: string; blocks: { clean: boolean; repair: boolean }[]; repairReply?: true }[];
+    expect(stored).toHaveLength(2);
+    expect(stored[0]).toMatchObject({ engine: "keel", blocks: [{ clean: false, repair: true }] });
+    expect(stored[0]!.repairReply).toBeUndefined();
+    expect(stored[1]).toMatchObject({ repairReply: true, blocks: [{ clean: true, repair: false }] });
   });
 });

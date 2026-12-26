@@ -30,6 +30,8 @@ export type Request = Envelope &
     | { readonly op: "gallery" }
     /** ui_check's report on a spec, for the Plugin page's playground. */
     | { readonly op: "check"; readonly spec: string }
+    /** Usage stats for the Plugin page (summary, or raw entries); `clear` empties them first. */
+    | { readonly op: "usage"; readonly clear?: boolean; readonly raw?: boolean }
   );
 
 export type Op = Request["op"];
@@ -74,6 +76,7 @@ export function isRequest(value: unknown): value is Request {
       return typeof value.text === "string";
     case "settings":
     case "gallery":
+    case "usage":
       return true;
     case "check":
       return typeof value.spec === "string";

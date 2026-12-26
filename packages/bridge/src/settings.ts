@@ -13,6 +13,8 @@ export interface Settings {
   readonly checkTool: boolean;
   /** A finished reply's ```ui blocks that still fail are sent back to the model once (spec 10). */
   readonly autoRepair: boolean;
+  /** Records metrics per finished reply for the Usage tab (spec 11). */
+  readonly usageStats: boolean;
   /** ```app iframes may fetch/load https resources. */
   readonly appNetwork: boolean;
   /** Server-side Map/ImageSearch/Gallery lookups. */
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   instructions: "always",
   checkTool: false,
   autoRepair: true,
+  usageStats: true,
   appNetwork: false,
   webLookups: true,
   cardTools: "all",
@@ -58,6 +61,7 @@ export function readSettings(raw: Readonly<Record<string, unknown>> | null | und
     instructions: oneOf(r.instructions, INSTRUCTION_MODES, d.instructions),
     checkTool: bool(r.checkTool, d.checkTool),
     autoRepair: bool(r.autoRepair, d.autoRepair),
+    usageStats: bool(r.usageStats, d.usageStats),
     appNetwork: bool(r.appNetwork, d.appNetwork),
     webLookups: bool(r.webLookups, d.webLookups),
     cardTools: oneOf(r.cardTools, CARD_TOOLS_MODES, d.cardTools),

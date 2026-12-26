@@ -29,6 +29,9 @@ describe("readSettings", () => {
     expect(readSettings({ checkTool: "yes" }).checkTool).toBe(false);
     expect(readSettings({}).autoRepair).toBe(true);
     expect(readSettings({ autoRepair: false }).autoRepair).toBe(false);
+    expect(readSettings({}).usageStats).toBe(true);
+    expect(readSettings({ usageStats: false }).usageStats).toBe(false);
+    expect(readSettings({ usageStats: "no" }).usageStats).toBe(true);
     for (const m of ["read", "all", "off"]) expect(readSettings({ cardTools: m }).cardTools).toBe(m);
     expect(readSettings({ appNetwork: true, animations: false, webLookups: false })).toMatchObject({ appNetwork: true, animations: false, webLookups: false });
   });

@@ -198,6 +198,7 @@ export async function readFor(host: BridgeHost, path: string, raw: boolean): Pro
 export interface PageOps {
   gallery?(): unknown;
   check?(spec: string): Promise<unknown>;
+  usage?(req: { clear?: boolean; raw?: boolean }): Promise<unknown>;
 }
 
 export async function handle(host: BridgeHost, message: unknown, clientId?: string, page: PageOps = {}): Promise<Response | null> {
@@ -206,7 +207,7 @@ export async function handle(host: BridgeHost, message: unknown, clientId?: stri
   try {
     const data = await dispatch(host, message, clientId, page);
     // Page data (gallery, settings, check reports) is ours, not a card result: no cap.
-    body = message.op === "gallery" || message.op === "settings" || message.op === "check" ? { ok: true, data: data ?? null } : cap(data, resultLimit(host));
+    body = message.op === "gallery" || message.op === "settings" || message.op === "check" || message.op === "usage" ? { ok: true, data: data ?? null } : cap(data, resultLimit(host));
   } catch (error) {
     body = { ok: false, error: errorText(error) };
   }
@@ -264,6 +265,9 @@ async function dispatch(host: BridgeHost, request: Request, clientId: string | u
     case "check":
       if (!page.check) throw new Error("No checker here");
       return page.check(request.spec);
+    case "usage":
+      if (!page.usage) throw new Error("No usage stats here");
+      return page.usage({ clear: request.clear === true, raw: request.raw === true });
   }
 }
 

@@ -70,6 +70,15 @@
       "hintEn": "When a finished reply has ```ui blocks that still show errors after the automatic fixes, ask the agent once to resend them corrected, with the exact errors. Never while streaming, never twice per block. Needs Instructions on."
     },
     {
+      "key": "usageStats",
+      "type": "boolean",
+      "label": "Usage stats",
+      "labelEn": "Usage stats",
+      "default": true,
+      "hint": "Records metrics for each finished reply (card or not, components, clean compiles, auto-fixes, repairs) in this plugin's storage, last 2,000 replies, for Plugin page → Usage. No reply text is kept, except a 120-character preview of replies that probably should have had a card.",
+      "hintEn": "Records metrics for each finished reply (card or not, components, clean compiles, auto-fixes, repairs) in this plugin's storage, last 2,000 replies, for Plugin page → Usage. No reply text is kept, except a 120-character preview of replies that probably should have had a card."
+    },
+    {
       "key": "cardTools",
       "type": "select",
       "label": "Card tools",

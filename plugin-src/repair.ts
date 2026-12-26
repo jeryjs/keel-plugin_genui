@@ -30,29 +30,39 @@ export interface RepairAttempt {
   readonly via: "prompt" | "compose" | "failed";
 }
 
-/** Bodies of the reply's closed ```ui fences, in order; other fences are skipped whole. */
-export function closedUiFences(text: string): string[] {
-  const out: string[] = [];
-  let open: { fence: string; ui: boolean; body: string[] } | null = null;
+/** The reply's closed fences, in order, with their info-string language ("" when none). */
+export function closedFences(text: string): { lang: string; body: string }[] {
+  const out: { lang: string; body: string }[] = [];
+  let open: { fence: string; lang: string; body: string[] } | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (open === null) {
       const m = /^\s*(`{3,})\s*([\w-]*)/.exec(line);
-      if (m) open = { fence: m[1]!, ui: m[2] === "ui", body: [] };
+      if (m) open = { fence: m[1]!, lang: m[2] ?? "", body: [] };
     } else if (/^\s*`{3,}\s*$/.test(line) && line.trim().length >= open.fence.length) {
-      if (open.ui) out.push(open.body.join("\n"));
+      out.push({ lang: open.lang, body: open.body.join("\n") });
       open = null;
     } else open.body.push(line);
   }
   return out;
 }
 
-/** Errors a block still shows after the eager fixes (compile, $state initializers, first render). */
-export function blockErrors(body: string): Diagnostic[] {
+/** Bodies of the reply's closed ```ui fences, in order; other fences are skipped whole. */
+export function closedUiFences(text: string): string[] {
+  return closedFences(text).filter((f) => f.lang === "ui").map((f) => f.body);
+}
+
+/** Everything a block reports on compile, $state initializers and first render (errors and auto-fixed warnings). */
+export function blockDiagnostics(body: string): Diagnostic[] {
   const { program, diagnostics } = compile(body);
-  if (program === null) return diagnostics.filter((d) => d.severity === "error");
+  if (program === null) return diagnostics;
   const start: Diagnostic[] = [];
   const state = initialState(program, undefined, start);
-  return [...start, ...evaluate(program, state).diagnostics].filter((d) => d.severity === "error");
+  return [...diagnostics, ...start, ...evaluate(program, state).diagnostics];
+}
+
+/** Errors a block still shows after the eager fixes (compile, $state initializers, first render). */
+export function blockErrors(body: string): Diagnostic[] {
+  return blockDiagnostics(body).filter((d) => d.severity === "error");
 }
 
 /** The follow-up asking for corrected blocks. */
@@ -64,33 +74,22 @@ export function repairText(failures: readonly { block: number; diagnostics: stri
   return [head, body.length > room ? body.slice(0, room - 1) + "…" : body, tail].join("\n\n");
 }
 
-function hash(input: string): string {
+export function hash(input: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36);
 }
 
-interface RunEnd { type?: unknown; conversationId?: unknown; clientId?: unknown; text?: unknown; delta?: unknown; isError?: unknown; stopReason?: unknown }
-
-/** The run-event handler plus its attempt ledger. */
-export function autoRepair(host: RepairHost) {
-  const asked = new Map<string, RepairAttempt>();
-  /** Conversations whose next reply answers a repair request: that reply is never repaired. */
-  const answering = new Set<string>();
-  /**
-   * Reply text streamed so far per conversation. Keel 0.138's KEEL engine emits run_end
-   * before it stores the final message, so run_end.text is the previous reply there;
-   * the run's own message_delta events are the reliable source. Reset when a tool
-   * starts, so it holds the last message's text, as run_end.text does elsewhere.
-   */
+/**
+ * The text of each finished reply. Keel 0.138's KEEL engine emits run_end before it
+ * stores the final message, so run_end.text is the previous reply there; the run's own
+ * message_delta events are the reliable source. Reset when a tool starts, so it holds
+ * the last message's text, as run_end.text does elsewhere. Shared by repair and usage.
+ */
+export function replyTracker() {
   const streamed = new Map<string, string>();
-  const remember = (key: string, attempt: RepairAttempt) => {
-    asked.set(key, attempt);
-    while (asked.size > MAX_ATTEMPTS) asked.delete(asked.keys().next().value!);
-  };
-
-  /** Handles one run event; resolves to the request text it sent, or null. */
-  async function onRunEvent(event: unknown): Promise<string | null> {
+  /** Feeds one run event; on run_end returns that reply's final text, else null. */
+  return function onEvent(event: unknown): string | null {
     const ev = (event ?? {}) as RunEnd;
     if (typeof ev.conversationId !== "string") return null;
     if (ev.type === "run_start" || ev.type === "tool_start") {
@@ -102,10 +101,31 @@ export function autoRepair(host: RepairHost) {
       return null;
     }
     if (ev.type !== "run_end") return null;
+    const live = streamed.get(ev.conversationId);
+    streamed.delete(ev.conversationId);
+    return live !== undefined && live.trim() !== "" ? live : typeof ev.text === "string" ? ev.text : "";
+  };
+}
+
+export interface RunEnd { type?: unknown; conversationId?: unknown; clientId?: unknown; text?: unknown; delta?: unknown; isError?: unknown; stopReason?: unknown }
+
+/** The run-event handler plus its attempt ledger. */
+export function autoRepair(host: RepairHost) {
+  const asked = new Map<string, RepairAttempt>();
+  /** Conversations whose next reply answers a repair request: that reply is never repaired. */
+  const answering = new Set<string>();
+  const track = replyTracker();
+  const remember = (key: string, attempt: RepairAttempt) => {
+    asked.set(key, attempt);
+    while (asked.size > MAX_ATTEMPTS) asked.delete(asked.keys().next().value!);
+  };
+
+  /** Handles one run event; resolves to the request text it sent, or null. */
+  async function onRunEvent(event: unknown, finished?: string | null): Promise<string | null> {
+    const ev = (event ?? {}) as RunEnd;
+    const replyText = finished !== undefined ? finished : track(event);
+    if (replyText === null || ev.type !== "run_end" || typeof ev.conversationId !== "string") return null;
     const conversationId = ev.conversationId;
-    const live = streamed.get(conversationId);
-    streamed.delete(conversationId);
-    const replyText = live !== undefined && live.trim() !== "" ? live : typeof ev.text === "string" ? ev.text : "";
     if (answering.delete(conversationId)) return null;
     const settings = settingsOf(host);
     if (!settings.autoRepair || settings.instructions === "off") return null;
@@ -141,5 +161,10 @@ export function autoRepair(host: RepairHost) {
     return via === "failed" ? null : text;
   }
 
-  return { onRunEvent, attempts: (): RepairAttempt[] => [...asked.values()] };
+  return {
+    onRunEvent,
+    attempts: (): RepairAttempt[] => [...asked.values()],
+    /** True while the conversation's next reply answers a repair request. */
+    answering: (conversationId: string): boolean => answering.has(conversationId),
+  };
 }

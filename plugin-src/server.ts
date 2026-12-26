@@ -10,7 +10,8 @@ import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
 import { composePush } from "@genui/bridge";
-import { autoRepair } from "./repair";
+import { autoRepair, replyTracker } from "./repair";
+import { usageStats, type UsageStorage } from "./usage";
 
 interface AgentTool {
   name: string;
@@ -37,6 +38,7 @@ export type Host = BridgeHost & {
   steer?(conversationId: string, text: string): Promise<{ ok: boolean; error?: string }>;
   notify?(level: "info" | "warning" | "error", text: string): void;
   onRunEvent?(handler: (ev: unknown) => void): () => void;
+  storage?: UsageStorage;
 };
 
 const result = (r: ToolResult) => ({ content: [{ type: "text", text: r.text }], isError: r.isError });
@@ -142,18 +144,39 @@ export function commands(host: Host): Command[] {
   ];
 }
 
+/**
+ * One finished reply: auto-repair first (so its attempts are known), then usage
+ * records the reply. Both read the same text from the shared replyTracker.
+ */
+export async function onRun(ev: unknown, repair: ReturnType<typeof autoRepair>, usage: ReturnType<typeof usageStats>, track: ReturnType<typeof replyTracker>, host: Host): Promise<void> {
+  const text = track(ev);
+  if (text === null) return;
+  const event = ev as { conversationId?: unknown; clientId?: unknown };
+  try {
+    const repairReply = typeof event.conversationId === "string" && repair.answering(event.conversationId);
+    await repair.onRunEvent(ev, text);
+    const repaired = new Set(repair.attempts().filter((a) => a.conversationId === event.conversationId).map((a) => a.hash));
+    await usage.record(event, text, { repaired, repairReply });
+  } catch (error) {
+    host.log("error", "genui run_end:", error);
+  }
+}
+
 export default {
   activate(host: Host) {
     let data: GalleryData | null = null;
+    const usage = usageStats(host);
     const stopBridge = serveBridge(host, {
       gallery: () => (data ??= galleryData(gallery, apps)),
       check: async (spec) => checkSpec(host, spec),
+      usage: (req) => usage.usage(req),
     });
     const tools = syncTools(host);
     tools.sync();
     const offSettings = host.onSettingsChanged?.(() => tools.sync()) ?? (() => {});
     const repair = autoRepair(host);
-    const offRepair = host.onRunEvent?.((ev) => void repair.onRunEvent(ev)) ?? (() => {});
+    const track = replyTracker();
+    const offRepair = host.onRunEvent?.((ev) => void onRun(ev, repair, usage, track, host)) ?? (() => {});
     const offCommands = commands(host).map((cmd) => host.registerCommand?.(cmd) ?? (() => {}));
     host.log("info", "genui active");
     return () => {
