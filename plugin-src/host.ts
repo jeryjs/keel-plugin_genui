@@ -83,13 +83,15 @@ export function listenForCompose(pluginId: string, target: EventTarget = globalT
   return () => target.removeEventListener(PLUGIN_DATA_EVENT, onData);
 }
 
-/** Drafts `text` into Keel's composer and presses its Send button; false when either is missing. */
-export function composeAndSubmit(text: string, doc: Document = document): boolean {
+/**
+ * Drafts `text` into Keel's composer and submits it (the submit logic is a lazy chunk).
+ * False when there is no composer; a draft that can't be submitted is logged.
+ */
+export function composeAndSubmit(text: string): boolean {
   if (!webUiHost()?.compose?.({ text })) return false;
-  const button = doc.querySelector<HTMLButtonElement>('[data-pi-anchor="composer"] button[aria-label^="Send"], [data-pi-anchor="composer"] button[title^="Send"]');
-  if (button === null) return false;
-  // compose updates the draft through the app's state; let it render before submitting.
-  setTimeout(() => button.click(), 50);
+  void import("./submit")
+    .then((m) => m.submitDraft(text))
+    .then((how) => { if (how === null) console.warn("[genui] composed the request but could not submit it; it is in the draft"); }, (e: unknown) => console.warn("[genui] submit failed:", e));
   return true;
 }
 
