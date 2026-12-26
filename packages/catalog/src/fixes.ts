@@ -61,6 +61,7 @@ const NO_GLOBAL: Readonly<Record<string, string>> = {
   Date: "`Date` is not available: write dates as text",
   console: "`console` is not available",
 };
+const LABELLED_CHARTS = new Set(["bar", "line", "area", "pie", "radar", "funnel"]);
 const NUMBER_OPS = new Set(["-", "*", "/", "%", "**", "<", "<=", ">", ">="]);
 const LIST_METHODS = new Set(["map", "filter", "find", "some", "every", "join", "indexOf"]);
 
@@ -300,8 +301,10 @@ class Fixer {
         set(si, series);
       }
     }
+    // Only where each label indexes one value (box, histogram, scatter, heatmap hold raw samples or pairs).
+    const type = strOf(get(params.findIndex((p) => p.name === "type")));
     const labels = get(li);
-    if (labels?.type !== "list") return;
+    if (labels?.type !== "list" || labels.items.length === 0 || type === null || !LABELLED_CHARTS.has(type)) return;
     const want = labels.items.length;
     const fit = (list: Extract<Expr, { type: "list" }>, label: string): Expr => {
       if (!list.items.every(isNum) || list.items.length === want) return list;

@@ -104,6 +104,12 @@ describe("render-time fixes corpus", () => {
     expect(run('Chart("sunburst", ["a"], [1])').program).toBeNull();
   });
 
+  it("never pads or trims raw-sample charts (box, histogram) or charts with no labels", () => {
+    expect(run('Chart("box", [], {a: [1, 2, 3, 4, 5]})').fixes).toEqual([]);
+    expect(run('Chart("histogram", [], {a: [1, 2, 3]})').fixes).toEqual([]);
+    expect(run('Chart("bar", [], [1, 2])').fixes).toEqual([]);
+  });
+
   it("changes nothing in a valid block", () => {
     const src = '$v = "A"\nCard("x", [Radio($v, ["A","B"]), Text($v)])';
     expect(run(src).fixes).toEqual([]);
