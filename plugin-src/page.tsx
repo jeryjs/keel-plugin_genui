@@ -1,7 +1,8 @@
 // The Plugin page (lazy chunk): a gallery of every component with live
 // examples, and a playground. Data comes from the server over the bridge
 // (op "gallery", op "check"); cards render with the real renderer and bridge.
-// Deep links for tests and docs: #ui-gallery/<Component>, #ui-playground.
+// Deep links for tests and docs: #ui-gallery/<Component>, #ui-playground, #ui-usage.
+// The Usage tab (spec 11) is its own lazy chunk.
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BridgeClient } from "@genui/bridge/client";
@@ -22,18 +23,19 @@ interface Gallery { groups: string[]; components: Component[]; examples: Record<
 interface Check { text: string; isError: boolean }
 type Settings = Record<string, unknown>;
 
-export type Route = { tab: "gallery"; component: string | null } | { tab: "playground" };
+export type Route = { tab: "gallery"; component: string | null } | { tab: "playground" } | { tab: "usage" };
 
 /** `#ui-gallery/Map` → Map, `#ui-playground` → playground; anything else is the gallery. */
 export function parseRoute(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ""));
   if (h === "ui-playground") return { tab: "playground" };
+  if (h === "ui-usage") return { tab: "usage" };
   const m = /^ui-gallery(?:\/(.+))?$/.exec(h);
   return { tab: "gallery", component: m?.[1] ?? null };
 }
 
 export function routeHash(route: Route): string {
-  return route.tab === "playground" ? "#ui-playground" : route.component ? "#ui-gallery/" + encodeURIComponent(route.component) : "#ui-gallery";
+  return route.tab === "playground" ? "#ui-playground" : route.tab === "usage" ? "#ui-usage" : route.component ? "#ui-gallery/" + encodeURIComponent(route.component) : "#ui-gallery";
 }
 
 /** Components matching a search (name, group or signature) and group filter. */
@@ -90,6 +92,16 @@ Card("Playground", [
   Slider($n, 1, 10, label: "Count"),
   Metric("Items", $n, tone: "info")
 ])`;
+
+/** The Usage tab, loaded on first open (keeps it out of the page chunk). */
+function LazyUsage({ client }: { client: BridgeClient }) {
+  const [mod, setMod] = useState<typeof import("./usage-tab") | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => void import("./usage-tab").then(setMod, (e: unknown) => setError(String(e))), []);
+  if (error !== null) return <p class="empty" role="alert">{error}</p>;
+  if (mod === null) return <p class="empty" role="status">Loading usage…</p>;
+  return <><style>{mod.USAGE_CSS}</style><mod.UsageTab client={client as never} /></>;
+}
 
 /** A live card: the real renderer, remounted when the code changes. */
 function Live({ code, app, host }: { code: string; app: boolean; host: HostAdapter }) {
@@ -248,6 +260,7 @@ function Page({ client, host }: { client: BridgeClient; host: HostAdapter }) {
         <div class="tabs" role="tablist" aria-label="Generative UI">
           <button role="tab" aria-selected={route.tab === "gallery"} onClick={() => go({ tab: "gallery", component: route.tab === "gallery" ? route.component : null })}>Gallery</button>
           <button role="tab" aria-selected={route.tab === "playground"} onClick={() => go({ tab: "playground" })}>Playground</button>
+          <button role="tab" aria-selected={route.tab === "usage"} onClick={() => go({ tab: "usage" })}>Usage</button>
         </div>
         <span class="sr" role="status">{toast}</span>
         {toast ? <span style="font-size:12px;color:var(--accent)">{toast}</span> : null}
@@ -255,7 +268,8 @@ function Page({ client, host }: { client: BridgeClient; host: HostAdapter }) {
           {settings === null ? <span>settings…</span> : Object.keys(LABELS).map((k) => <span key={k} class="chip">{LABELS[k]}: <b>{show(k, settings[k])}</b></span>)}
         </div>
       </div>
-      {route.tab === "playground" ? <PlaygroundTab check={check} host={host} copy={copy} insert={insert} />
+      {route.tab === "usage" ? <LazyUsage client={client} />
+        : route.tab === "playground" ? <PlaygroundTab check={check} host={host} copy={copy} insert={insert} />
         : error !== null ? <p class="empty" role="alert">Couldn't load the gallery: {error}</p>
         : data === null ? <p class="empty" role="status">Loading gallery…</p>
         : <GalleryTab data={data} route={route} go={go} host={host} copy={copy} />}

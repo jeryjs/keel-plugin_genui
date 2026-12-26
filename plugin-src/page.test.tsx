@@ -15,6 +15,8 @@ describe("page routes", () => {
     expect(parseRoute("")).toEqual({ tab: "gallery", component: null });
     expect(routeHash({ tab: "gallery", component: "Map" })).toBe("#ui-gallery/Map");
     expect(routeHash({ tab: "playground" })).toBe("#ui-playground");
+    expect(parseRoute("#ui-usage")).toEqual({ tab: "usage" });
+    expect(routeHash({ tab: "usage" })).toBe("#ui-usage");
   });
   it("filters by search and group", () => {
     expect(filterComponents(comps, "map", null).map((c) => c.name)).toEqual(["Map"]);
