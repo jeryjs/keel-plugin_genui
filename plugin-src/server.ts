@@ -1,11 +1,12 @@
 // Keel server entry: answers block requests (queries, mutations, file reads,
 // Send) and Plugin-page requests over the plugin message channel; registers
 // ui_check and ui_examples per the `instructions` setting (always: the
-// ```ui reference in ui_examples' description plus a pi marker; command: bare,
+// ```ui reference once per engine, in ui_examples' promptGuidelines for KEEL and
+// the genui marker for pi and the ACP engines; command: bare,
 // /genui teaches a chat; off: none) and the /genui and /genui-gallery commands.
 import { serveBridge, type BridgeHost } from "@genui/bridge/server";
 import { settingsOf, type InstructionMode } from "@genui/bridge";
-import { examplesDescription, referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
+import { MARKER_LEAD, referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
 import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
@@ -53,16 +54,17 @@ export type Host = BridgeHost & {
 const result = (r: ToolResult) => ({ content: [{ type: "text", text: r.text }], isError: r.isError });
 
 /**
- * The agent tools for a mode: ui_examples always (carrying the reference when
- * `always`), ui_check only when `check` (the checkTool setting). None for `off`.
+ * The agent tools for a mode: ui_examples always (its promptGuidelines carry the
+ * reference when `always`), ui_check only when `check` (the checkTool setting). None for `off`.
  */
 export function agentTools(host: Host, mode: InstructionMode, check = false): AgentTool[] {
   if (mode === "off") return [];
   const examplesTool: AgentTool = {
     name: "ui_examples",
-    // Keel's bridge to agy/opencode/claude/codex passes only the description, and KEEL
-    // shows it too, so `always` puts the reference here once (no promptGuidelines copy).
-    description: mode === "always" ? examplesDescription(check) : UI_EXAMPLES_DESCRIPTION,
+    // Only KEEL reads promptGuidelines (the ACP bridge passes the description alone,
+    // and those engines get the reference from the genui marker), so each engine sees it once.
+    description: UI_EXAMPLES_DESCRIPTION,
+    ...(mode === "always" ? { promptGuidelines: [referenceText({ check })] } : {}),
     parameters: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Component or group names" } }, required: ["names"] },
     execute: async (_id, params) => result(examples(Array.isArray(params.names) ? params.names.map(String) : [], gallery)),
   };
@@ -79,26 +81,30 @@ export function agentTools(host: Host, mode: InstructionMode, check = false): Ag
 }
 
 /**
- * The pi engine gets no plugin tools, but its system prompt carries every enabled
- * marker's guidance (marker-service.js buildGuidance), so `always` teaches pi through
- * this marker. It defines no marker syntax: apply never runs unless the model writes
- * [[genui:…]], and then does nothing.
+ * pi and the ACP engines (agy, opencode, claude, codex) get every enabled marker's
+ * guidance in their system prompt (marker-service.js buildGuidance; core-settings-adapter.js
+ * for pi, universal/turn-send.js for ACP); KEEL never does. So `always` teaches them
+ * through this marker. It defines no marker syntax: apply never runs unless the model
+ * writes [[genui:…]], and then does nothing.
  */
 export function genuiMarker(): Marker {
   return {
     name: "genui",
     label: "Generative UI reference",
-    guidance: ["- genui has no marker syntax; it teaches ```ui cards. Where the ui_examples tool is missing, use the signatures below.", referenceText()],
+    guidance: [MARKER_LEAD, referenceText()],
     apply: async () => ({ applied: false }),
   };
 }
 
-/** Engines `always` reaches without /genui: KEEL (tool description), pi (marker), ACP engines on Keel's tool bridge. */
+/** Engines `always` reaches without /genui: KEEL (promptGuidelines), pi and the ACP engines (marker). */
 export const TAUGHT_ENGINES: ReadonlySet<string> = new Set(["keel", "pi", "agy", "opencode", "claude", "codex", "dsh"]);
 
+/** /genui's one line where the reference is already in the system prompt (every taught engine). */
+export const NUDGE = "Use ```ui cards in this chat; see the Inline UI reference in your instructions.";
+
 /** /genui's one-line nudge for an engine that already has the reference. */
-export function nudgeText(prompt: string, engine: string): string {
-  const line = engine === "pi" ? "Use ```ui cards in this chat; see the Inline UI reference in your instructions." : "Use ```ui cards in this chat; see ui_examples.";
+export function nudgeText(prompt: string, _engine?: string): string {
+  const line = NUDGE;
   const ask = prompt.trim();
   return ask === "" ? line : `${line}\n\n${ask}`;
 }

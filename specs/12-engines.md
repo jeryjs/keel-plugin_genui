@@ -1,6 +1,6 @@
 # 12-engines
 
-Status: [x] spec  [x] plan  [x] code  [x] verify  [ ] close
+Status: [x] spec  [x] plan  [x] code  [x] verify  [ ] close  (12b: [x] code  [x] verify  [ ] live)
 
 `instructions=always` reaches only the KEEL engine today: Keel 0.138 hands plugin tools to KEEL with promptGuidelines, drops promptGuidelines on the bridge to other engines, and gives pi no plugin tools. This phase gets the reference to every engine without /genui, and makes /genui as short as each engine allows.
 
@@ -60,6 +60,20 @@ Live, no /genui, new tab, project keel-genui:
 - Markers are globally on (Keel's defaults disable only notify/action/suggest); if the owner turns them off, pi needs /genui --full.
 - Flaky UI tests (Toggle, ListEditor, genui.answer) failed once under full-suite load and pass alone and on rerun; untouched by this phase.
 
+## 12b. One copy per engine
+Phase 12 put the reference in ui_examples' description, but turn-send.js:24 also appends the marker guidance to every ACP engine's system prompt, so agy/opencode/claude/codex got it twice. Now each engine gets exactly one copy:
+
+| Engine | Tool descriptions | promptGuidelines | genui marker | Reference copies | Always-on o200k (checkTool off / on) |
+|---|---|---|---|---|---|
+| KEEL | short lines | reference (ui_examples) | never (keel-prompt.js:70) | 1 | 2,237 / 2,300 |
+| agy, opencode, claude, codex | short lines over the bridge | dropped by the bridge | lead + reference (turn-send.js:24) | 1 | 2,255 / 2,294 |
+| pi | none (no plugin tools) | none | lead + reference (core-settings-adapter.js:220) | 1 | 2,229 / 2,229 |
+
+- ui_examples' description is back to its one short line in every mode; `always` adds `promptGuidelines: [referenceText({check})]` (no self-prefixed "- "). The marker is `[MARKER_LEAD, referenceText()]`.
+- verify's `alwaysOnText()` now measures the larger of the KEEL and ACP payloads with checkTool on: 2,300 o200k, unchanged.
+- /genui's nudge is one line for every taught engine: "Use ```ui cards in this chat; see the Inline UI reference in your instructions."
+- Marker off (globally or `genui` in disabledMarkers) now leaves ACP engines without the reference too; /genui --full covers them.
+- Correction: commit 122cb9a's body says "/genui undefined/undefined/undefined chars" (a script slip). The real lengths are in e7988a1 and the Results above: 46 / 79 / 7,632. History is left as is.
+
 ## Open decisions
-- ACP engines may receive the marker text too (turn-send.js setSystemPromptAppendix), so agy/opencode could see the reference twice. Options: accept, or drop the marker and teach pi via /genui only.
 - Re-run the bridge live test once agy or opencode is signed in.

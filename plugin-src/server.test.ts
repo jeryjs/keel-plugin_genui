@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("virtual:gallery", () => ({ default: { Hello: 'Text("hi")' }, apps: {} }));
-import plugin, { onRun, agentTools, commands, GALLERY_NOTICE, genuiMarker, nudgeText, PROMPT_LIMIT, syncTools, teachText, type Host, type Marker } from "./server";
-import { referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
+import plugin, { onRun, agentTools, commands, GALLERY_NOTICE, genuiMarker, NUDGE, nudgeText, PROMPT_LIMIT, syncTools, teachText, type Host, type Marker } from "./server";
+import { MARKER_LEAD, referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
 import { galleryData } from "./page-data";
 
 function fakeHost(settings: Record<string, unknown> = {}) {
@@ -29,14 +29,20 @@ describe("instructions × checkTool", () => {
   const names = (tools: { name: string }[]) => tools.map((x) => x.name);
   const desc = (tools: { name: string; description: string }[]) => Object.fromEntries(tools.map((x) => [x.name, x.description]));
   for (const check of [false, true]) {
-    it(`always, checkTool ${check}: ui_examples' description carries the reference once${check ? ", ui_check bare" : ", no ui_check"}`, () => {
+    it(`always, checkTool ${check}: the reference rides once, in ui_examples' promptGuidelines${check ? ", ui_check bare" : ", no ui_check"}`, () => {
       const tools = agentTools(fakeHost().host, "always", check);
       expect(names(tools)).toEqual(check ? ["ui_check", "ui_examples"] : ["ui_examples"]);
       const d = desc(tools);
-      expect(d.ui_examples).toBe(`${UI_EXAMPLES_DESCRIPTION}\n\n${referenceText({ check })}`);
-      expect(d.ui_examples!.includes("call ui_check")).toBe(check);
-      expect(tools.every((x) => x.promptGuidelines === undefined)).toBe(true);
-      if (check) expect(d.ui_check).toBe(UI_CHECK_DESCRIPTION);
+      expect(d.ui_examples).toBe(UI_EXAMPLES_DESCRIPTION);
+      const examples = tools.find((x) => x.name === "ui_examples")!;
+      expect(examples.promptGuidelines).toEqual([referenceText({ check })]);
+      // Pi-style hosts prefix each guideline with "- "; never self-prefix.
+      expect(examples.promptGuidelines![0]!.startsWith("- ")).toBe(false);
+      expect(examples.promptGuidelines![0]!.includes("call ui_check")).toBe(check);
+      if (check) {
+        expect(d.ui_check).toBe(UI_CHECK_DESCRIPTION);
+        expect(tools.find((x) => x.name === "ui_check")!.promptGuidelines).toBeUndefined();
+      }
     });
     it(`command, checkTool ${check}: bare tools`, () => {
       const tools = agentTools(fakeHost().host, "command", check);
@@ -83,7 +89,9 @@ describe("instructions × checkTool", () => {
     const f = fakeHost({ instructions: "always" });
     const dispose = plugin.activate(f.host);
     const m = f.markers.get("genui")!;
-    expect(m.guidance.at(-1)).toBe(referenceText());
+    expect(m.guidance).toEqual([MARKER_LEAD, referenceText()]);
+    // The marker is the ACP engines' only copy: the bridged tool descriptions stay short.
+    expect(agentTools(f.host, "always", true).map((t) => t.description).join("\n").includes("# Inline UI")).toBe(false);
     expect(await m.apply({ tool: "genui", op: "x", args: [], kwargs: {}, raw: "[[genui:x:]]" }, {}, {}, "en")).toEqual({ applied: false });
     for (const [mode, has] of [["command", false], ["off", false], ["always", true]] as const) {
       f.settings.instructions = mode;
@@ -137,7 +145,7 @@ describe("commands", () => {
       await commands(h).find((c) => c.name === "genui")!.run(args, { clientId: "c1" });
       return (f.prompt.mock.calls[0] as unknown as [string, { text: string }])[1].text;
     };
-    for (const engine of ["keel", "agy", "opencode"]) expect(await send(engine, {})).toBe("Use ```ui cards in this chat; see ui_examples.");
+    for (const engine of ["keel", "agy", "opencode", "pi"]) expect(await send(engine, {})).toBe(NUDGE);
     expect(await send("pi", {}, "compare caches")).toBe(nudgeText("compare caches", "pi"));
     expect(await send("pi", {})).toMatch(/Inline UI reference in your instructions\.$/);
     expect(await send("pi-acp", {})).toBe(teachText(""));

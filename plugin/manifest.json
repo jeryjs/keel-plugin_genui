@@ -47,9 +47,9 @@
           "labelEn": "Off (no agent tools; blocks still render)"
         }
       ],
-      "hint": "How agents learn the ```ui card language. Always: the reference rides on ui_examples' prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render.",
+      "hint": "How agents learn the ```ui card language. Always: each engine gets the reference once (KEEL in ui_examples' prompt guidelines; pi, agy, opencode, claude and codex through the genui marker). On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render.",
       "labelEn": "Instructions",
-      "hintEn": "How agents learn the ```ui card language. Always: the reference rides on ui_examples' prompt guidelines. On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render."
+      "hintEn": "How agents learn the ```ui card language. Always: each engine gets the reference once (KEEL in ui_examples' prompt guidelines; pi, agy, opencode, claude and codex through the genui marker). On command: tools stay, the reference is sent only when you run /genui in a chat. Off: the agent tools are removed; blocks still render."
     },
     {
       "key": "checkTool",

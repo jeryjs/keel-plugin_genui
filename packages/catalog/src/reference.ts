@@ -1,6 +1,6 @@
 // The always-on agent reference, generated from the catalog so it cannot drift
-// from what the parser accepts. It rides in ui_examples' description (the only
-// field Keel's tool bridge passes to other engines) and in the pi marker.
+// from what the parser accepts. Each engine gets it once: KEEL in ui_examples'
+// promptGuidelines, pi and the ACP engines through the genui marker (spec 12).
 // "When to write UI" is adapted from ComicBit/bb-plugin-genui instructions.ts
 // (AGENT_INSTRUCTIONS, CODE_WORK_INSTRUCTIONS; Apache-2.0).
 import { ACTIONS, callSignature, DATA_SOURCES, FUNCTIONS, METHODS } from "@genui/lang";
@@ -29,10 +29,8 @@ export const UI_CHECK_DESCRIPTION =
 export const UI_EXAMPLES_DESCRIPTION =
   "Full signatures and gallery examples for ```ui components, by component or group name (e.g. [\"Decision\", \"Dev\"]).";
 
-/** ui_examples' description when instructions=always: its short line, then the reference. */
-export function examplesDescription(check = false): string {
-  return `${UI_EXAMPLES_DESCRIPTION}\n\n${referenceText({ check })}`;
-}
+/** The genui marker's first guidance line; the reference follows it (pi and ACP engines). */
+export const MARKER_LEAD = "- genui has no marker syntax; it teaches ```ui cards with the reference below.";
 
 function groupLines(groups: readonly ComponentGroup[]): string {
   const lines = new Map<ComponentGroup, string[]>(groups.map((g) => [g, []]));
@@ -53,7 +51,7 @@ function otherGroups(): string {
 const FENCE = "```";
 
 /**
- * The always-on reference (in ui_examples' description and the pi marker, and what /genui sends).
+ * The always-on reference (ui_examples' promptGuidelines, the genui marker, and what /genui sends).
  * `check`: ui_check is registered, so the reference tells the model to use it.
  */
 export function referenceText({ check = false }: { readonly check?: boolean } = {}): string {
@@ -102,7 +100,15 @@ Card("TypeScript files", [
 ${FENCE}`;
 }
 
-/** The most a session pays for on every turn: both tool descriptions and the reference (checkTool on). */
+/**
+ * The most any engine pays for on every turn (checkTool on): KEEL gets both tool
+ * descriptions plus the reference as promptGuidelines; ACP engines get both
+ * descriptions over the bridge plus the marker (lead line + reference). The
+ * larger of the two.
+ */
 export function alwaysOnText(): string {
-  return [UI_CHECK_DESCRIPTION, examplesDescription(true)].join("\n");
+  const tools = [UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION];
+  const keel = [...tools, referenceText({ check: true })].join("\n");
+  const acp = [...tools, MARKER_LEAD, referenceText()].join("\n");
+  return keel.length >= acp.length ? keel : acp;
 }
