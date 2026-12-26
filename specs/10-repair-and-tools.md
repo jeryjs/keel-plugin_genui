@@ -1,6 +1,6 @@
 # 10-repair-and-tools
 
-Status: [x] spec  [ ] plan  [ ] code  [ ] verify  [ ] close
+Status: [x] spec  [x] plan  [x] code  [x] verify  [x] close
 
 Owner requests after the phase 9 e2e: lighter tool surface by default, cards that survive common model slips, and no silently dropped errors.
 
@@ -31,3 +31,9 @@ packages/ui/src/block.tsx shows evaluation errors not tied to a node inline unde
 
 ## Gates
 typecheck, test, build, verify; first load ≤ 150 KB (budget never raised; rare code goes to lazy chunks). Live (new agent-browser tab, Plugin page): playground Decision with object options and no criteria auto-fixes and renders; toggling checkTool updates Keel's tool list. Screenshots in .scratch/e2e/phase10-*.png.
+
+## Live results (Keel 0.138, KEEL engine)
+- `checkTool` on: Keel lists `ui_check` and `ui_examples`. Off: only `ui_examples`, which always carries the reference.
+- Auto-repair: a Pomodoro card with two errors got exactly one repair request and came back clean.
+- KEEL emits `run_end` before saving the final message, so repair reads the run's own `message_delta` text.
+- Render-time fixes cover the owner's real Decision slip (object options keyed by name, no criteria) and report each fix as an `auto-fixed:` warning. Nothing is dropped silently: unknown components, failed renders and leftover errors all show in the card.
