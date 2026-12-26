@@ -6,7 +6,7 @@
 /** True when a usage entry carries a card. */
 export const hasCard = (e) => (e.ui ?? 0) + (e.app ?? 0) > 0;
 
-/** The run's entries: after `since`, in `conv` (default: the conversation with most entries), repair replies out. */
+/** The run's entries: after `since`, in `conv` (comma-separated for a run split across chats; default: the conversation with most entries), repair replies out. */
 export function runEntries(entries, { since = 0, conv, skip = 0 } = {}) {
   const after = entries.filter((e) => e.t >= since && !e.repairReply);
   let pick = conv;
@@ -15,7 +15,9 @@ export function runEntries(entries, { since = 0, conv, skip = 0 } = {}) {
     for (const e of after) counts.set(e.conv, (counts.get(e.conv) ?? 0) + 1);
     pick = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   }
-  return after.filter((e) => e.conv === pick).sort((a, b) => a.t - b.t).slice(skip);
+  // Several conversations ("a,b"): one run split across chats, each opening with its own /genui; skip applies per chat.
+  const convs = String(pick ?? "").split(",");
+  return convs.flatMap((c) => after.filter((e) => e.conv === c).sort((x, y) => x.t - y.t).slice(skip));
 }
 
 const rate = (n, d) => (d === 0 ? null : n / d);

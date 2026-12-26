@@ -28,4 +28,8 @@ describe("eval scorer", () => {
     expect(s.cardRate).toBe(0.5);
     expect(s.falseCardRate).toBeNull();
   });
+  it("joins a run split across chats, skipping each chat's /genui reply", () => {
+    const run = [entry(1, 0), entry(2, 1), entry(3, 0, { conv: "y" }), entry(4, 1, { conv: "y" }), entry(5, 0, { conv: "y" }), entry(6, 0, { conv: "y" })];
+    expect(score(prompts, run, { conv: "x,y", skip: 1 }).rows.map((r: { card: boolean }) => r.card)).toEqual([true, true, false, false]);
+  });
 });
