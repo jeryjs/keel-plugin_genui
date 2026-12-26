@@ -1,7 +1,7 @@
 // The Plugin page (lazy chunk): a gallery of every component with live
 // examples, and a playground. Data comes from the server over the bridge
 // (op "gallery", op "check"); cards render with the real renderer and bridge.
-// Deep links for tests and docs: #gallery/<Component>, #playground.
+// Deep links for tests and docs: #ui-gallery/<Component>, #ui-playground.
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BridgeClient } from "@genui/bridge/client";
@@ -24,16 +24,16 @@ type Settings = Record<string, unknown>;
 
 export type Route = { tab: "gallery"; component: string | null } | { tab: "playground" };
 
-/** `#gallery/Map` → Map, `#playground` → playground; anything else is the gallery. */
+/** `#ui-gallery/Map` → Map, `#ui-playground` → playground; anything else is the gallery. */
 export function parseRoute(hash: string): Route {
   const h = decodeURIComponent(hash.replace(/^#/, ""));
-  if (h === "playground") return { tab: "playground" };
-  const m = /^gallery(?:\/(.+))?$/.exec(h);
+  if (h === "ui-playground") return { tab: "playground" };
+  const m = /^ui-gallery(?:\/(.+))?$/.exec(h);
   return { tab: "gallery", component: m?.[1] ?? null };
 }
 
 export function routeHash(route: Route): string {
-  return route.tab === "playground" ? "#playground" : route.component ? "#gallery/" + encodeURIComponent(route.component) : "#gallery";
+  return route.tab === "playground" ? "#ui-playground" : route.component ? "#ui-gallery/" + encodeURIComponent(route.component) : "#ui-gallery";
 }
 
 /** Components matching a search (name, group or signature) and group filter. */

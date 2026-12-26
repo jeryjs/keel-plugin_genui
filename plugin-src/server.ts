@@ -88,7 +88,7 @@ export function teachText(prompt: string, check = false): string {
   return lean;
 }
 
-export const GALLERY_NOTICE = "Generative UI gallery: open Settings → Plugins → Generative UI → Plugin page. Deep links: #gallery/<Component>, #playground.";
+export const GALLERY_NOTICE = "Generative UI gallery: click the grid button in the top bar (or Settings → Plugins → Generative UI → Plugin page). Deep links: #ui-gallery/<Component>, #ui-playground.";
 
 /** Keeps the agent tools registered to match the instructions and checkTool settings. Returns teardown. */
 export function syncTools(host: Host): { sync(): void; stop(): void } {

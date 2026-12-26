@@ -31,7 +31,9 @@ Gallery + playground, built from the same `virtual:gallery` data the server alre
 - Fully keyboard-navigable; uses Keel theme vars.
 
 ## Live testing surface
-From this phase on, live checks render cards on the Plugin page (Keel mounts it with the real theme and bridge), never by injecting elements into the chat page. The page gets a test hook: `#gallery/<Component>` and `#playground` deep links so agent-browser can open a specific example directly.
+From this phase on, live checks render cards on the Plugin page (Keel mounts it with the real theme and bridge), never by injecting elements into the chat page. The page gets a test hook: `#ui-gallery/<Component>` and `#ui-playground` deep links so agent-browser can open a specific example directly.
 
 ## Gates
 typecheck, test, build, verify (first load ≤ 150 KB, prompt ≤ 4k). Live: toggle each setting in Keel's Settings tab and observe the effect; open the Plugin page; screenshots reviewed.
+## Top bar
+A `topbar.primary` manifest entry (`kind: "view"`, `view: "plugin:genui"`) puts a grid button in Keel's top bar that opens this page; Keel draws and routes it, no client code.

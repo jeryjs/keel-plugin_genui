@@ -10,11 +10,11 @@ const comps = [
 
 describe("page routes", () => {
   it("parses and builds deep links", () => {
-    expect(parseRoute("#gallery/Map")).toEqual({ tab: "gallery", component: "Map" });
-    expect(parseRoute("#playground")).toEqual({ tab: "playground" });
+    expect(parseRoute("#ui-gallery/Map")).toEqual({ tab: "gallery", component: "Map" });
+    expect(parseRoute("#ui-playground")).toEqual({ tab: "playground" });
     expect(parseRoute("")).toEqual({ tab: "gallery", component: null });
-    expect(routeHash({ tab: "gallery", component: "Map" })).toBe("#gallery/Map");
-    expect(routeHash({ tab: "playground" })).toBe("#playground");
+    expect(routeHash({ tab: "gallery", component: "Map" })).toBe("#ui-gallery/Map");
+    expect(routeHash({ tab: "playground" })).toBe("#ui-playground");
   });
   it("filters by search and group", () => {
     expect(filterComponents(comps, "map", null).map((c) => c.name)).toEqual(["Map"]);
@@ -27,7 +27,7 @@ describe("page routes", () => {
 
 describe("mountPage", () => {
   it("asks the server for gallery and settings over the bridge and renders the deep-linked component", async () => {
-    location.hash = "#gallery/Card";
+    location.hash = "#ui-gallery/Card";
     const sent: Array<Record<string, unknown>> = [];
     let deliver: (p: unknown) => void = () => {};
     const el = document.createElement("div");
