@@ -2,7 +2,7 @@
 // The UI spec language: compile once (server and client), then evaluate on
 // every state change. Pure TypeScript, no eval, no host globals. Components
 // come from a Catalog (see @genui/catalog), never from this package.
-import type { Program } from "./ast";
+import type { Program, Statement } from "./ast";
 import { DiagnosticList } from "./diagnostics";
 import { tokenize } from "./lexer";
 import { parse } from "./parser";
@@ -28,7 +28,8 @@ export { parse } from "./parser";
 export { didYouMean } from "./validate";
 
 /** Parses and validates a spec against `catalog`. `program` is null iff there is at least one error. */
-export function compile(source: string, catalog: Catalog): { program: Program | null; diagnostics: Diagnostic[] } {
+/** `rewrite` (optional) may repair the parsed statements before validation, reporting `auto-fixed:` warnings. */
+export function compile(source: string, catalog: Catalog, rewrite?: (statements: readonly Statement[], diagnostics: DiagnosticList) => readonly Statement[]): { program: Program | null; diagnostics: Diagnostic[] } {
   const diagnostics = new DiagnosticList();
   if (source.length > LIMITS.sourceChars) {
     diagnostics.report(
@@ -37,7 +38,8 @@ export function compile(source: string, catalog: Catalog): { program: Program | 
     );
     return { program: null, diagnostics: diagnostics.items };
   }
-  const statements = parse(tokenize(source, diagnostics), diagnostics);
+  let statements: readonly Statement[] = parse(tokenize(source, diagnostics), diagnostics);
+  if (rewrite !== undefined && !diagnostics.hasErrors) statements = rewrite(statements, diagnostics);
   // Validating after syntax errors would mostly report their fallout.
   const program = diagnostics.hasErrors ? null : validate(statements, diagnostics, catalog);
   const sorted = [...diagnostics.items].sort((a, b) => a.line - b.line || a.column - b.column);

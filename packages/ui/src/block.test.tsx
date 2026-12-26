@@ -50,6 +50,21 @@ describe("renderBlock", () => {
     expect(root.querySelector(".g-diag")).toBeNull();
   });
 
+  it("renders a settled failing block through the lazy render-time fixes, with no round-trip", async () => {
+    vi.useFakeTimers();
+    try {
+      const root = mount('Card("x", [Radio("a", ["A","B"]), Column([Text("col")]), Text($missing)])');
+      await vi.advanceTimersByTimeAsync(SETTLE_MS + 50);
+      vi.useRealTimers();
+      for (let i = 0; i < 40 && root.querySelector(".g-diag") !== null; i++) await new Promise((r) => setTimeout(r, 25));
+      expect(root.querySelector(".g-diag")).toBeNull();
+      expect(root.textContent).toContain("col");
+      expect(root.querySelector("details.g-fix")?.textContent).toMatch(/Radio value had no/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows diagnostics once a broken block settles", async () => {
     vi.useFakeTimers();
     try {

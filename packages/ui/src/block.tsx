@@ -2,7 +2,7 @@
 // $state kept in the module-level block store (see store.ts for why).
 import { render } from "preact";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "preact/hooks";
-import { compileStreaming } from "@genui/catalog";
+import { CATALOG, compileStreaming } from "@genui/catalog";
 import { collectLoads, dataKey, DataRuntime, evaluate, formatDiagnostics, initialState, type Action, type Diagnostic, type Program, type Value } from "@genui/lang";
 import { forwardTo } from "./actions";
 import { browserAdapter, HostContext, RuntimeContext, type BlockData, type HostAdapter, type UiRuntime } from "./host";
@@ -34,6 +34,13 @@ export function Block({ code, storeKey, host, keyed = true }: BlockProps) {
     return () => clearTimeout(timer);
   }, [compiled]);
   const broken = !compiled.complete && settled;
+  // A finished block that still fails: the lazy render-time fixes may render it with no round-trip.
+  const [fixed, setFixed] = useState<ReturnType<typeof compileStreaming> | null>(null);
+  useEffect(() => {
+    setFixed(null);
+    if (broken) import("@genui/catalog/fixes").then((m) => setFixed({ ...m.compileFixed(code, CATALOG), complete: true }), () => {});
+  }, [broken, code]);
+  if (fixed?.program) return <Live program={fixed.program} notes={fixed.diagnostics} code={code} complete={keyed} keyed={keyed} storeKey={storeKey} host={host} />;
   if (compiled.program === null) {
     return broken ? <Diagnostics items={compiled.diagnostics} /> : <div class="g-pending" role="status" aria-label="Loading UI" />;
   }

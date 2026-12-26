@@ -2,6 +2,7 @@
 // verify on the server side. The browser compiles with ./index; the 3d chunk runs these checks itself.
 import { compile as compileWith, type Catalog, type Value } from "@genui/lang";
 import { CATALOG } from "./index";
+import { compileFixed } from "./fixes";
 import { sceneErrors } from "./three/scene";
 import { checkShader } from "./three/glsl-check";
 import { MAX_TEXTURES } from "./three/glsl";
@@ -28,6 +29,7 @@ export function strictCheckProps(type: string, props: Readonly<Record<string, Va
 
 export const STRICT_CATALOG: Catalog = { ...CATALOG, checkProps: strictCheckProps };
 
+/** The server's compile: the render-time fixes applied, as the browser applies them to a failing block. */
 export function compile(source: string): ReturnType<typeof compileWith> {
-  return compileWith(source, STRICT_CATALOG);
+  return compileFixed(source, STRICT_CATALOG);
 }
