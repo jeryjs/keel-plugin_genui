@@ -27,6 +27,21 @@ describe("blockErrors", () => {
 });
 
 describe("auto-repair", () => {
+  it("delivers in order: host.prompt, then the tab's compose-and-submit; short and tagged", async () => {
+    const { DELIVERY_ORDER, repairText } = await import("./repair");
+    expect(DELIVERY_ORDER).toEqual(["prompt", "compose"]);
+    const text = repairText([{ block: 1, diagnostics: "error: x" }]);
+    expect(text.startsWith("[genui auto-repair] ")).toBe(true);
+    expect(text.length).toBeLessThan(160);
+    const ok = fakeHost();
+    await ok.repair.onRunEvent(end(fence(BROKEN)));
+    expect(ok.sendTo).not.toHaveBeenCalled();
+    const no = fakeHost({}, false);
+    await no.repair.onRunEvent(end(fence(BROKEN)));
+    expect(no.prompt).toHaveBeenCalledTimes(1);
+    expect(no.sendTo).toHaveBeenCalledTimes(1);
+  });
+
   it("asks once, through host.prompt, with the exact diagnostics, for a finished reply's broken block", async () => {
     const f = fakeHost();
     const sent = await f.repair.onRunEvent(end("Here:\n" + fence('Text("ok")') + "\n" + fence(BROKEN)));

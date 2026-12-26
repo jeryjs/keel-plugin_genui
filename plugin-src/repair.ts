@@ -8,7 +8,13 @@ import { compile } from "@genui/catalog/strict";
 import { evaluate, formatDiagnostics, initialState, type Diagnostic } from "@genui/lang";
 import { composePush, settingsOf } from "@genui/bridge";
 
-export const REPAIR_MARKER = "[genui]";
+export const REPAIR_MARKER = "[genui auto-repair]";
+/**
+ * Delivery order (spec 13 §1c): (a) a hidden route — none exists in Keel 0.138 (every
+ * plugin route is a visible user turn, see the spec's findings), so it is skipped;
+ * (b) host.prompt (pi); (c) the reply's tab composes and submits it (KEEL, bridged engines).
+ */
+export const DELIVERY_ORDER = ["prompt", "compose"] as const;
 /** Keel's host.prompt refuses text longer than this (same cap as /genui). */
 const PROMPT_LIMIT = 8000;
 /** Most repair attempts remembered; the oldest are forgotten first. */
@@ -86,8 +92,8 @@ export function blockErrors(body: string): Diagnostic[] {
 
 /** The follow-up asking for corrected blocks. */
 export function repairText(failures: readonly { block: number; diagnostics: string }[]): string {
-  const head = `${REPAIR_MARKER} Your last reply has \`\`\`ui blocks that still show errors after the automatic fixes:`;
-  const tail = "Resend only the corrected ```ui blocks, in the same order, using components from the reference. Do not explain the fix.";
+  const head = `${REPAIR_MARKER} These \`\`\`ui blocks still fail after auto-fixes:`;
+  const tail = "Resend only the corrected ```ui blocks, in order. No explanation.";
   const room = PROMPT_LIMIT - head.length - tail.length - 16;
   const body = failures.map((f) => `Block ${f.block}:\n${f.diagnostics}`).join("\n\n");
   return [head, body.length > room ? body.slice(0, room - 1) + "…" : body, tail].join("\n\n");
