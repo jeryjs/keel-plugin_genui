@@ -1,11 +1,11 @@
 // Keel server entry: answers block requests (queries, mutations, file reads,
 // Send) and Plugin-page requests over the plugin message channel; registers
-// ui_check and ui_examples per the `instructions` setting (always: carrying
-// the ```ui reference; command: bare, /genui teaches a chat; off: none) and
-// the /genui and /genui-gallery commands.
+// ui_check and ui_examples per the `instructions` setting (always: the
+// ```ui reference in ui_examples' description plus a pi marker; command: bare,
+// /genui teaches a chat; off: none) and the /genui and /genui-gallery commands.
 import { serveBridge, type BridgeHost } from "@genui/bridge/server";
 import { settingsOf, type InstructionMode } from "@genui/bridge";
-import { referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
+import { examplesDescription, referenceText, UI_CHECK_DESCRIPTION, UI_EXAMPLES_DESCRIPTION } from "@genui/catalog";
 import gallery, { apps } from "virtual:gallery";
 import { checkSpec, examples, type ToolResult } from "./tools";
 import { galleryData, type GalleryData } from "./page-data";
@@ -19,6 +19,14 @@ interface AgentTool {
   parameters: unknown;
   promptGuidelines?: string[];
   execute(callId: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown>;
+}
+
+/** Keel's inline-marker contract (plugin-registries.js registerPluginMarker). */
+export interface Marker {
+  name: string;
+  label?: string;
+  guidance: string[];
+  apply(token: unknown, ctx: unknown, state: unknown, lang?: string): Promise<{ applied: boolean; error?: string }>;
 }
 
 interface Command {
@@ -35,6 +43,7 @@ export type Host = BridgeHost & {
   broadcast(payload: unknown): void;
   registerAgentTool(tool: AgentTool): () => void;
   registerCommand?(cmd: Command): () => void;
+  registerMarker?(marker: Marker): () => void;
   steer?(conversationId: string, text: string): Promise<{ ok: boolean; error?: string }>;
   notify?(level: "info" | "warning" | "error", text: string): void;
   onRunEvent?(handler: (ev: unknown) => void): () => void;
@@ -51,10 +60,10 @@ export function agentTools(host: Host, mode: InstructionMode, check = false): Ag
   if (mode === "off") return [];
   const examplesTool: AgentTool = {
     name: "ui_examples",
-    description: UI_EXAMPLES_DESCRIPTION,
+    // Keel's bridge to agy/opencode/claude/codex passes only the description, and KEEL
+    // shows it too, so `always` puts the reference here once (no promptGuidelines copy).
+    description: mode === "always" ? examplesDescription(check) : UI_EXAMPLES_DESCRIPTION,
     parameters: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Component or group names" } }, required: ["names"] },
-    // Keel joins entries with spaces; one entry keeps the reference's newlines.
-    ...(mode === "always" ? { promptGuidelines: [referenceText({ check })] } : {}),
     execute: async (_id, params) => result(examples(Array.isArray(params.names) ? params.names.map(String) : [], gallery)),
   };
   if (!check) return [examplesTool];
@@ -67,6 +76,31 @@ export function agentTools(host: Host, mode: InstructionMode, check = false): Ag
     },
     examplesTool,
   ];
+}
+
+/**
+ * The pi engine gets no plugin tools, but its system prompt carries every enabled
+ * marker's guidance (marker-service.js buildGuidance), so `always` teaches pi through
+ * this marker. It defines no marker syntax: apply never runs unless the model writes
+ * [[genui:…]], and then does nothing.
+ */
+export function genuiMarker(): Marker {
+  return {
+    name: "genui",
+    label: "Generative UI reference",
+    guidance: ["- genui has no marker syntax; it teaches ```ui cards. Where the ui_examples tool is missing, use the signatures below.", referenceText()],
+    apply: async () => ({ applied: false }),
+  };
+}
+
+/** Engines `always` reaches without /genui: KEEL (tool description), pi (marker), ACP engines on Keel's tool bridge. */
+export const TAUGHT_ENGINES: ReadonlySet<string> = new Set(["keel", "pi", "agy", "opencode", "claude", "codex", "dsh"]);
+
+/** /genui's one-line nudge for an engine that already has the reference. */
+export function nudgeText(prompt: string, engine: string): string {
+  const line = engine === "pi" ? "Use ```ui cards in this chat; see the Inline UI reference in your instructions." : "Use ```ui cards in this chat; see ui_examples.";
+  const ask = prompt.trim();
+  return ask === "" ? line : `${line}\n\n${ask}`;
 }
 
 /** Keel's host.prompt refuses text longer than this. */
@@ -108,6 +142,7 @@ export function syncTools(host: Host): { sync(): void; stop(): void } {
       stop();
       mode = next;
       offs = agentTools(host, instructions, checkTool).map((tool) => host.registerAgentTool(tool));
+      if (instructions === "always" && host.registerMarker) offs.push(host.registerMarker(genuiMarker()));
     },
     stop() {
       stop();
@@ -120,13 +155,19 @@ export function commands(host: Host): Command[] {
   return [
     {
       name: "genui",
-      description: "Teach this chat the ```ui card language, then send the prompt if given",
-      argumentHint: "[prompt]",
+      description: "Nudge this chat to use ```ui cards (the full reference where nothing else teaches it, or with --full), then send the prompt if given",
+      argumentHint: "[--full] [prompt]",
       run: async (args, ctx) => {
-        const conversation = host.getActiveConversation(ctx.clientId ? { clientId: ctx.clientId } : undefined) as { conversationId?: unknown } | null;
+        const conversation = host.getActiveConversation(ctx.clientId ? { clientId: ctx.clientId } : undefined) as { conversationId?: unknown; engine?: unknown } | null;
         const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;
         if (id === null) throw new Error("Open a chat first, then run /genui");
-        const text = teachText(args, settingsOf(host).checkTool);
+        const { instructions, checkTool } = settingsOf(host);
+        const full = /^--full(\s|$)/.test(args.trim());
+        const ask = full ? args.trim().slice(6) : args;
+        const engine = typeof conversation?.engine === "string" ? conversation.engine : "";
+        // Keel 0.138 has no per-chat system-prompt API for plugins, so /genui is a chat message:
+        // one line where `always` already delivers the reference, the whole reference elsewhere.
+        const text = !full && instructions === "always" && TAUGHT_ENGINES.has(engine) ? nudgeText(ask, engine) : teachText(ask, checkTool);
         const sent = await host.prompt(id, { text });
         if (sent.ok) return "";
         // Keel 0.138's host.prompt only reaches pi conversations; on other engines the
@@ -153,8 +194,8 @@ export async function onRun(ev: unknown, repair: ReturnType<typeof autoRepair>, 
   if (text === null) return;
   const event = ev as { conversationId?: unknown; clientId?: unknown };
   try {
-    const repairReply = typeof event.conversationId === "string" && repair.answering(event.conversationId);
     await repair.onRunEvent(ev, text);
+    const repairReply = typeof event.conversationId === "string" && repair.answeredRepair(event.conversationId);
     const repaired = new Set(repair.attempts().filter((a) => a.conversationId === event.conversationId).map((a) => a.hash));
     await usage.record(event, text, { repaired, repairReply });
   } catch (error) {
