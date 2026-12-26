@@ -75,5 +75,15 @@ Phase 12 put the reference in ui_examples' description, but turn-send.js:24 also
 - Marker off (globally or `genui` in disabledMarkers) now leaves ACP engines without the reference too; /genui --full covers them.
 - Correction: commit 122cb9a's body says "/genui undefined/undefined/undefined chars" (a script slip). The real lengths are in e7988a1 and the Results above: 46 / 79 / 7,632. History is left as is.
 
+### 12b live (new tab, rescanned, new chats, no /genui)
+| Engine | Model | Route | Result | Screenshot |
+|---|---|---|---|---|
+| opencode | openrouter/nvidia/nemotron-3.5-super-vl:free | marker | not run: "Authentication failed" before the model ran | phase12b-05-model-picked.png |
+| opencode | Qwen4-35B-A3B (local; the picker fell back to it after a failed switch, not a free cloud model) | marker | **pass**: "Session cache — pick one" card (Table, Callout, In-memory/Redis/SQLite/Other buttons). Asked for the first line of its Inline UI instructions, it quoted the reference's opening sentence | phase12b-opencode.png, phase12b-opencode-quote.png |
+| pi | Nemotron 3.5 Super VL 120B A12B | marker | block written; auto-repair caught one error (Radio value not a $state) and the model resent the block | phase12b-pi*.png |
+
+- hy4-flash-free isn't in opencode's model list; the only free models are kilo/*:free, and the one tried failed auth.
+- `git status` was unchanged after every chat.
+
 ## Open decisions
 - Re-run the bridge live test once agy or opencode is signed in.
