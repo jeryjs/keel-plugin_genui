@@ -48,6 +48,14 @@ describe("eager repairs", () => {
     expect(r.fixes).toHaveLength(2);
   });
 
+  it("lists Decision options given as an object keyed by name, then infers criteria", () => {
+    const r = run("Decision(options: {a: {scores: {speed: 4}}, b: {scores: {speed: 2}}})");
+    expect(r.errors).toEqual([]);
+    const d = r.roots[0]!;
+    expect(d.type).toBe("Decision");
+    expect((d.props.options as { name: string }[]).map((o) => o.name)).toEqual(["a", "b"]);
+    expect(d.props.criteria).toEqual([{ name: "speed" }]);
+  });
   it("does not guess Decision criteria from positional scores", () => {
     const r = run('Decision([{name: "A", scores: [1, 2]}])');
     expect(r.roots[0]!.type).toBe("Error");
