@@ -1,6 +1,6 @@
 # 13-repair-delivery
 
-Status: [x] spec  [ ] plan  [ ] code  [ ] verify  [ ] close
+Status: [x] spec  [x] plan  [ ] code  [ ] verify  [ ] close
 
 Owner reports after phase 12: auto-repair requests land in the composer as a draft and are not sent; the owner wants them sent automatically, ideally without a visible user turn, and wants as many render-time fixes as possible. pi and opencode (local Qwen) are confirmed passing; no retest needed.
 
@@ -12,7 +12,11 @@ Owner reports after phase 12: auto-repair requests land in the composer as a dra
 - hidden/silent/internal/system/context flags on user messages (hidden|silent|internal|isMeta|synthetic|customType)
 - pi-style custom messages / turnContextNoteFor / commitTurnContext (universal/turn-run.js)
 - which of these work on KEEL and on pi
-Findings: _to fill in_.
+Findings (Keel 0.138.0, read from dist/server and web/dist/assets):
+- **No hidden route is reachable from a plugin.** host.prompt → manager.conversationWriter → pi service `writeForPlugins` → `handlers.prompt(text)`: a normal, visible user turn. host.steer → runSteerer → `steerForPlugins` → `runtime.noteConversation(id, text)` *without* `structured` → `TurnRunner.deliver`: idle = starts a normal turn, running = steer; a plain visible user message either way. host.chat / chatWait → `chatFromPlugin` (engine-service forces `ensureEngine("pi")`) → `submitPrompt({text})`: visible; its `delivery` option only binds an outbound reply channel (`normalizeConversationDeliverySpec`: channel/target/progress), it does not hide the input.
+- Custom messages (`deliverStructuredNote` → `session.sendCustomMessage`) are the only non-user-text path, but they are hard-coded `display: true` and only Keel-internal callers (job notices, terminal bash) pass `structured`; no plugin host method reaches them. `turnContextNoteFor` / `commitTurnContext` (universal-session) are a per-turn de-dup ledger for Keel's own briefings, not exposed to plugins. No hidden/silent/internal/isMeta/synthetic flag exists on plugin-sent user messages (isMeta appears only in the Claude-transcript importer).
+- Engine reach: all three host routes use `pickClient()` = the pi service; KEEL/bridged (ACP/opencode) conversations answer "unknown conversation" / "not supported". So: **pi → host.prompt (visible `[genui auto-repair]` turn); KEEL and bridged engines → compose-and-submit in the reply's tab (visible).** host.steer adds nothing over host.prompt after run_end (the turn is idle, so it is the same deliver path).
+- Why compose didn't submit (1b): Keel's composer Send button is `[data-pi-anchor="composer"] .inputbox-actions button.btn.send` with no aria-label and a localized title (`Send (Enter)` / `发送（Enter）`, `sessionInitializingNotice`/`netDisconnected` while not ready), and it is `disabled` until the draft state updates; while a run is streaming it is replaced by `.split-steer`/`.split-queue`. Our `aria-label^="Send"`/`title^="Send"` selector never matched in zh and raced the disabled state in en.
 
 ### 1b. Why compose doesn't submit
 composeAndSubmit (plugin-src/host.ts) drafts and clicks `[data-pi-anchor="composer"] button[aria-label^="Send"]` / `[title^="Send"]`. Find Keel's real Send button; submit with a stable selector plus fallbacks (class name, then form submit / Enter); wait for the draft to render; verify the draft cleared, retry once. Test it.
