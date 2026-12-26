@@ -48,6 +48,9 @@ describe("auto-repair", () => {
   it("never repairs while streaming: deltas and unclosed fences are ignored", async () => {
     const f = fakeHost();
     await f.repair.onRunEvent({ type: "message_delta", conversationId: "conv", delta: fence(BROKEN) });
+    expect(f.prompt).not.toHaveBeenCalled();
+    await f.repair.onRunEvent({ type: "run_start", conversationId: "conv" });
+    await f.repair.onRunEvent({ type: "message_delta", conversationId: "conv", delta: "```ui\n" + BROKEN });
     await f.repair.onRunEvent(end("```ui\n" + BROKEN));
     expect(f.prompt).not.toHaveBeenCalled();
   });
@@ -74,5 +77,41 @@ describe("auto-repair", () => {
     await f.repair.onRunEvent(end(fence(BROKEN)));
     expect(f.sendTo).toHaveBeenCalledWith("tab", expect.objectContaining({ push: "compose", data: { text: expect.stringContaining(REPAIR_MARKER) } }));
     expect(f.repair.attempts()[0]!.via).toBe("compose");
+  });
+
+  it("reads this run's streamed text, not a stale run_end.text from the previous reply", async () => {
+    const f = fakeHost();
+    const conv = { conversationId: "conv", clientId: "tab" };
+    await f.repair.onRunEvent({ type: "run_start", ...conv });
+    await f.repair.onRunEvent({ type: "message_delta", ...conv, delta: "Here:\n```ui\n" });
+    await f.repair.onRunEvent({ type: "message_delta", ...conv, delta: BROKEN + "\n```\n" });
+    // KEEL engine: run_end fires before the final message is stored, so text is the previous reply.
+    await f.repair.onRunEvent(end("earlier reply, no cards"));
+    expect(f.prompt).toHaveBeenCalledTimes(1);
+    // The next run starts clean: a stale broken block in run_end.text is not repaired again.
+    await f.repair.onRunEvent({ type: "run_start", ...conv });
+    await f.repair.onRunEvent({ type: "message_delta", ...conv, delta: "All good." });
+    await f.repair.onRunEvent(end(fence(BROKEN) + "\n"));
+    expect(f.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads only the run's last message: text before a tool call is dropped", async () => {
+    const f = fakeHost();
+    const conv = { conversationId: "conv", clientId: "tab" };
+    await f.repair.onRunEvent({ type: "run_start", ...conv });
+    await f.repair.onRunEvent({ type: "message_delta", ...conv, delta: fence(BROKEN) + "\nChecking." });
+    await f.repair.onRunEvent({ type: "tool_start", ...conv, toolName: "ui_examples" });
+    await f.repair.onRunEvent({ type: "message_delta", ...conv, delta: fence('Card("ok", [Text("fine")])') });
+    await f.repair.onRunEvent(end(""));
+    expect(f.prompt).not.toHaveBeenCalled();
+  });
+
+  it("logs which path each request took, with host.prompt's refusal", async () => {
+    const ok = fakeHost();
+    await ok.repair.onRunEvent(end(fence(BROKEN)));
+    expect(ok.host.log).toHaveBeenCalledWith("info", "genui auto-repair: asked for 1 block(s) via prompt");
+    const no = fakeHost({}, false);
+    await no.repair.onRunEvent(end(fence(BROKEN)));
+    expect(no.host.log).toHaveBeenCalledWith("info", "genui auto-repair: asked for 1 block(s) via compose (host.prompt: unknown conversation)");
   });
 });

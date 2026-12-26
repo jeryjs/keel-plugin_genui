@@ -70,13 +70,20 @@ function hash(input: string): string {
   return (h >>> 0).toString(36);
 }
 
-interface RunEnd { type?: unknown; conversationId?: unknown; clientId?: unknown; text?: unknown; isError?: unknown; stopReason?: unknown }
+interface RunEnd { type?: unknown; conversationId?: unknown; clientId?: unknown; text?: unknown; delta?: unknown; isError?: unknown; stopReason?: unknown }
 
 /** The run-event handler plus its attempt ledger. */
 export function autoRepair(host: RepairHost) {
   const asked = new Map<string, RepairAttempt>();
   /** Conversations whose next reply answers a repair request: that reply is never repaired. */
   const answering = new Set<string>();
+  /**
+   * Reply text streamed so far per conversation. Keel 0.138's KEEL engine emits run_end
+   * before it stores the final message, so run_end.text is the previous reply there;
+   * the run's own message_delta events are the reliable source. Reset when a tool
+   * starts, so it holds the last message's text, as run_end.text does elsewhere.
+   */
+  const streamed = new Map<string, string>();
   const remember = (key: string, attempt: RepairAttempt) => {
     asked.set(key, attempt);
     while (asked.size > MAX_ATTEMPTS) asked.delete(asked.keys().next().value!);
@@ -85,14 +92,26 @@ export function autoRepair(host: RepairHost) {
   /** Handles one run event; resolves to the request text it sent, or null. */
   async function onRunEvent(event: unknown): Promise<string | null> {
     const ev = (event ?? {}) as RunEnd;
-    if (ev.type !== "run_end" || typeof ev.conversationId !== "string" || typeof ev.text !== "string") return null;
+    if (typeof ev.conversationId !== "string") return null;
+    if (ev.type === "run_start" || ev.type === "tool_start") {
+      streamed.delete(ev.conversationId);
+      return null;
+    }
+    if (ev.type === "message_delta") {
+      if (typeof ev.delta === "string") streamed.set(ev.conversationId, (streamed.get(ev.conversationId) ?? "") + ev.delta);
+      return null;
+    }
+    if (ev.type !== "run_end") return null;
     const conversationId = ev.conversationId;
+    const live = streamed.get(conversationId);
+    streamed.delete(conversationId);
+    const replyText = live !== undefined && live.trim() !== "" ? live : typeof ev.text === "string" ? ev.text : "";
     if (answering.delete(conversationId)) return null;
     const settings = settingsOf(host);
     if (!settings.autoRepair || settings.instructions === "off") return null;
     if (ev.isError === true || ev.stopReason === "aborted" || ev.stopReason === "error") return null;
     const failures: { block: number; diagnostics: string; key: string; hash: string }[] = [];
-    closedUiFences(ev.text).forEach((body, index) => {
+    closedUiFences(replyText).forEach((body, index) => {
       const h = hash(body);
       const key = `${conversationId}:${h}`;
       if (asked.has(key)) return;
@@ -102,9 +121,11 @@ export function autoRepair(host: RepairHost) {
     if (failures.length === 0) return null;
     const text = repairText(failures);
     let via: RepairAttempt["via"] = "prompt";
+    let refused: string | undefined;
     try {
       const sent = await host.prompt(conversationId, { text });
       if (!sent.ok) {
+        refused = sent.error ?? "refused";
         // Keel 0.138's host.prompt only reaches pi conversations; elsewhere the tab sends it (as /genui does).
         if (typeof ev.clientId !== "string") throw new Error(sent.error ?? "host.prompt refused");
         host.sendTo(ev.clientId, composePush(text));
@@ -115,6 +136,7 @@ export function autoRepair(host: RepairHost) {
       via = "failed";
       host.log("error", "genui auto-repair:", error);
     }
+    if (via !== "failed") host.log("info", `genui auto-repair: asked for ${failures.length} block(s) via ${via}${refused ? ` (host.prompt: ${refused})` : ""}`);
     for (const f of failures) remember(f.key, { conversationId, block: f.block, hash: f.hash, diagnostics: f.diagnostics, via });
     return via === "failed" ? null : text;
   }
