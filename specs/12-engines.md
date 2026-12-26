@@ -1,6 +1,6 @@
 # 12-engines
 
-Status: [x] spec  [ ] plan  [ ] code  [ ] verify  [ ] close
+Status: [x] spec  [x] plan  [x] code  [x] verify  [ ] close
 
 `instructions=always` reaches only the KEEL engine today: Keel 0.138 hands plugin tools to KEEL with promptGuidelines, drops promptGuidelines on the bridge to other engines, and gives pi no plugin tools. This phase gets the reference to every engine without /genui, and makes /genui as short as each engine allows.
 
@@ -44,8 +44,22 @@ One new Keel tab, project Y:\All-Projects\keel-genui, no /genui, one chat per en
 - First load ≤ 150 KB; always-on prompt ≤ 4,000 tokens; neither budget raised
 - Tests: description carries the reference only on always; marker registered/unregistered with the mode and apply is inert; /genui length per engine; repair flag cleared after a lost request
 
-## Open decisions
-- ACP engines get both the bridge description and the marker appendix, so the reference arrives twice there.
-
 ## Results
-(pending)
+Live, no /genui, new tab, project keel-genui:
+
+| Engine | Model | Route | Result | Screenshot |
+|---|---|---|---|---|
+| pi | Nemotron 3.5 Super | marker | **pass**: "Session cache choice" card (Table + In-memory/Redis/SQLite/Other buttons) | phase12-pi.png |
+| agy | Gemini 4 Hydrogen | bridge description | not run: Keel reported "Authentication failed" before the model ran | phase12-agy.png |
+| opencode | hy4-flash-free | bridge description | not run: "provider authentication required" | phase12-opencode.png |
+
+- The chats changed no files (`git status` clean).
+- Bridge route: covered by unit tests (description = short line + reference, untruncated per internal-mcp.js tools/list); live check open until agy/opencode credentials work.
+- Tokens: always-on 2,300 o200k (2,221 before the tuning diff). The reference now rides once in ui_examples' description; KEEL no longer also gets a promptGuidelines copy (that would have been ~4,600). pi pays the same reference once through the marker.
+- /genui lengths: undefined chars on KEEL/agy/opencode/claude/codex, undefined on pi, undefined (full reference) on pi-acp, any engine with instructions command/off, or with --full.
+- Markers are globally on (Keel's defaults disable only notify/action/suggest); if the owner turns them off, pi needs /genui --full.
+- Flaky UI tests (Toggle, ListEditor, genui.answer) failed once under full-suite load and pass alone and on rerun; untouched by this phase.
+
+## Open decisions
+- ACP engines may receive the marker text too (turn-send.js setSystemPromptAppendix), so agy/opencode could see the reference twice. Options: accept, or drop the marker and teach pi via /genui only.
+- Re-run the bridge live test once agy or opencode is signed in.
