@@ -106,6 +106,26 @@ describe("auto-repair", () => {
     expect(f.prompt).not.toHaveBeenCalled();
   });
 
+  it("clears the answering flag when host.prompt said ok but the repair turn never arrived", async () => {
+    const messages: { role: string; content: unknown }[] = [{ role: "user", content: "show a card" }];
+    const f = fakeHost();
+    (f.host as Record<string, unknown>).getActiveConversation = () => ({ conversationId: "conv", messages });
+    await f.repair.onRunEvent(end(fence(BROKEN)));
+    expect(f.repair.answering("conv")).toBe(true);
+    // No [genui] turn reached the session: the next run_end is the user's own question.
+    messages.push({ role: "user", content: "next question" });
+    await f.repair.onRunEvent(end(fence('Card("y", [Nope()])')));
+    expect(f.repair.answeredRepair("conv")).toBe(false);
+    expect(f.repair.answering("conv")).toBe(true);
+    expect(f.prompt).toHaveBeenCalledTimes(2);
+    // A repair turn that did arrive is still skipped.
+    messages.push({ role: "user", content: [{ type: "text", text: REPAIR_MARKER + " fix" }] });
+    await f.repair.onRunEvent(end(fence('Card("z", [Nope()])')));
+    expect(f.repair.answeredRepair("conv")).toBe(true);
+    expect(f.repair.answering("conv")).toBe(false);
+    expect(f.prompt).toHaveBeenCalledTimes(2);
+  });
+
   it("logs which path each request took, with host.prompt's refusal", async () => {
     const ok = fakeHost();
     await ok.repair.onRunEvent(end(fence(BROKEN)));

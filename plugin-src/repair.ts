@@ -19,6 +19,25 @@ export interface RepairHost {
   prompt(conversationId: string, req: { text: string }): Promise<{ ok: boolean; error?: string }>;
   sendTo(clientId: string, payload: unknown): void;
   log(level: "info" | "error", ...args: unknown[]): void;
+  getActiveConversation?(options?: { clientId?: string }): unknown;
+}
+
+const messageText = (content: unknown): string =>
+  typeof content === "string" ? content : Array.isArray(content) ? content.map((p) => (typeof (p as { text?: unknown })?.text === "string" ? (p as { text: string }).text : "")).join("") : "";
+
+/** The conversation's latest user message, from Keel's snapshot; null when the snapshot can't tell. */
+export function lastUserText(host: RepairHost, conversationId: string, clientId: unknown): string | null {
+  try {
+    const snap = host.getActiveConversation?.(typeof clientId === "string" ? { clientId } : undefined) as { conversationId?: unknown; messages?: unknown } | null;
+    if (!snap || snap.conversationId !== conversationId || !Array.isArray(snap.messages)) return null;
+    for (let i = snap.messages.length - 1; i >= 0; i--) {
+      const m = snap.messages[i] as { role?: unknown; content?: unknown } | null;
+      if (m?.role === "user") return messageText(m.content);
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /** One block the model was asked to fix. */
@@ -114,6 +133,8 @@ export function autoRepair(host: RepairHost) {
   const asked = new Map<string, RepairAttempt>();
   /** Conversations whose next reply answers a repair request: that reply is never repaired. */
   const answering = new Set<string>();
+  /** Per conversation: whether its last finished reply answered a repair request (read once). */
+  const replied = new Map<string, boolean>();
   const track = replyTracker();
   const remember = (key: string, attempt: RepairAttempt) => {
     asked.set(key, attempt);
@@ -126,7 +147,16 @@ export function autoRepair(host: RepairHost) {
     const replyText = finished !== undefined ? finished : track(event);
     if (replyText === null || ev.type !== "run_end" || typeof ev.conversationId !== "string") return null;
     const conversationId = ev.conversationId;
-    if (answering.delete(conversationId)) return null;
+    // host.prompt can report ok without the request reaching the session (seen on pi), so a
+    // pending flag only marks this reply when its turn really is the [genui] request; the
+    // snapshot not telling keeps the old behaviour. Either way the flag is cleared here.
+    const pending = answering.delete(conversationId);
+    const user = pending ? lastUserText(host, conversationId, ev.clientId) : null;
+    const repairReply = pending && (user === null || user.trimStart().startsWith(REPAIR_MARKER));
+    replied.set(conversationId, repairReply);
+    while (replied.size > MAX_ATTEMPTS) replied.delete(replied.keys().next().value!);
+    if (repairReply) return null;
+    if (pending) host.log("info", "genui auto-repair: the repair request never reached the chat; this reply is handled as a normal one");
     const settings = settingsOf(host);
     if (!settings.autoRepair || settings.instructions === "off") return null;
     if (ev.isError === true || ev.stopReason === "aborted" || ev.stopReason === "error") return null;
@@ -166,5 +196,11 @@ export function autoRepair(host: RepairHost) {
     attempts: (): RepairAttempt[] => [...asked.values()],
     /** True while the conversation's next reply answers a repair request. */
     answering: (conversationId: string): boolean => answering.has(conversationId),
+    /** Whether the conversation's last finished reply answered a repair request; cleared once read. */
+    answeredRepair(conversationId: string): boolean {
+      const r = replied.get(conversationId) ?? false;
+      replied.delete(conversationId);
+      return r;
+    },
   };
 }
