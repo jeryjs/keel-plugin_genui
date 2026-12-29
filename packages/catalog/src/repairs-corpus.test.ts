@@ -60,6 +60,50 @@ const CORPUS: readonly [string, string, RegExp | null][] = [
   ["10 Heading", 'Heading("hi")', /bold/],
   ["10 Alert", 'Alert("hi", "danger")', /Alert/],
   ["10 Image src", 'Image(src: "http://x/a.png")', null],
+  ["11 Checkbox (scan)", 'Form([Checkbox($prio, label: "priority")])', /`Checkbox` as `Toggle`/],
+  ["11 Checkbox with options", 'Checkbox($xs, ["a","b"])', /`Checkbox` as `Checklist`/],
+  ["11 Switch", 'Switch("Dark mode")', /`Switch` as `Toggle`/],
+  ["11 Dropdown", 'Dropdown("Pick", ["A","B"])', /`Dropdown` as `Select`/],
+  ["11 Picker", '$v = "A"\nPicker($v, ["A","B"])', /`Picker` as `Select`/],
+  ["11 TextInput", '$t = ""\nTextInput($t, label: "Name")', /`TextInput` as `Input`/],
+  ["11 TextField", '$t = ""\nTextField($t, label: "Name")', /`TextField` as `Input`/],
+  ["11 Textarea", '$t = ""\nTextarea($t, label: "Notes")', /`Textarea` as `TextArea`/],
+  ["11 H1", 'H1("Report")', /`H1` as `Text` \(bold\)/],
+  ["11 H2", 'H2("Report")', /`H2` as `Text` \(bold\)/],
+  ["11 Title", 'Title("Report")', /`Title` as `Text` \(bold\)/],
+  ["11 Label", 'Label("Name")', /`Label` as `Text`/],
+  ["11 Note", 'Note("fyi")', /`Note` as `Callout` with tone "info"/],
+  ["11 Warning", 'Warning("careful")', /`Warning` as `Callout` with tone "warn"/],
+  ["11 Info", 'Info("fyi", title: "Heads up")', /`Info` as `Callout` with tone "info"/],
+  ["11 Warning keeps a given tone", 'Warning("x", "bad")', /`Warning` as `Callout`/],
+  ["11 Tag", 'Tag("new")', /`Tag` as `Badge`/],
+  ["11 Chip", 'Chip("new", tone: "success")', /`Chip` as `Badge`/],
+  ["11 Pill", 'Pill("new")', /`Pill` as `Badge`/],
+  ["11 Stat", 'Stat("Users", "12")', /`Stat` as `Metric`/],
+  ["11 KPI", 'KPI("Revenue", "$4k", "up 3%")', /`KPI` as `Metric`/],
+  ["11 ProgressBar", 'ProgressBar(40)', /`ProgressBar` as `Progress`/],
+  ["11 Accordion", 'Accordion("More", [Text("x")])', /`Accordion` as `Details`/],
+  ["11 Collapse", 'Collapse("More", [Text("x")])', /`Collapse` as `Details`/],
+  ["11 Collapsible", 'Collapsible("More", [Text("x")], open: true)', /`Collapsible` as `Details`/],
+  ["11 Columns", 'Columns([Text("a"), Text("b")])', /`Columns` as `Row`/],
+  ["11 HStack", 'HStack([Text("a"), Text("b")])', /`HStack` as `Row`/],
+  ["11 VStack", 'VStack([Text("a"), Text("b")])', /`VStack` as `Stack`/],
+  ["11 Section with a title", 'Section("Intro", [Text("a")])', /Section title as a bold Text/],
+  ["11 Link", 'Link("Docs", "https://example.com")', /`Link` as `Button` with OpenUrl/],
+  ["11 Link href", 'Link("Docs", href: "https://example.com")', /with OpenUrl/],
+  ["11 BarChart", 'BarChart(["a","b"], [1, 2])', /with type "bar"/],
+  ["11 LineChart", 'LineChart(["a","b"], {s: [1, 2]})', /with type "line"/],
+  ["11 PieChart", 'PieChart(["a","b"], [1, 2])', /with type "pie"/],
+  ["11 Mermaid", 'Mermaid("graph TD; A-->B")', /`Mermaid` as `Diagram`/],
+  ["11 CodeBlock", 'CodeBlock("x = 1", "python")', /`CodeBlock` as `Code`/],
+  ["11 Separator", 'Stack([Text("a"), Separator(), Text("b")])', /`Separator` as `Divider`/],
+  ["11 Hr", 'Stack([Text("a"), Hr()])', /`Hr` as `Divider`/],
+  ["12 closest name", 'Callot("hi")', /`Callot` as `Callout` \(the closest/],
+  ["12 closest name, any case", 'BADGE("hi")', /`BADGE` as `Badge`/],
+  ["13 Tabs [{label, content}]", 'Tabs([{label: "A", content: Text("a")}, {label: "B", content: [Text("b")]}])', /\[\{label, content\}\]/],
+  ["13 Tabs {label: panel}", 'Tabs({A: Text("a"), B: Text("b")})', /\{label: panel\}/],
+  ["13 Tabs more panels than labels", 'Tabs(["A"], [Text("a"), Text("b")])', /1 labels for 2 panels; added labels/],
+  ["13 Tabs more labels than panels", 'Tabs(["A", "B", "C"], [Text("a")])', /3 labels for 1 panels; dropped/],
 ];
 
 describe("render-time fixes corpus", () => {
@@ -102,6 +146,8 @@ describe("render-time fixes corpus", () => {
     expect(run("Nope()").program).toBeNull();
     expect(run('Badge("x", colour: "teal")').program).toBeNull();
     expect(run('Chart("sunburst", ["a"], [1])').program).toBeNull();
+    expect(run('Tabls(["a"], [Text("a")])').program).toBeNull(); // Tabs and Table are both 1 away
+    expect(run('sumx([1])').program).toBeNull(); // lower-case callees are never renamed
   });
 
   it("never pads or trims raw-sample charts (box, histogram) or charts with no labels", () => {

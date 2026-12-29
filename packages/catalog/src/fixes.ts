@@ -3,20 +3,39 @@
 // Each reports an `auto-fixed:` warning; nothing here invents content. The browser
 // loads this lazily (only for a finished block that fails); the server's strict
 // compile (auto-repair, ui_check) always applies it.
-import { ACTIONS, compile as compileWith, didYouMean, type Catalog, type ComponentSpec, type Diagnostic, type DiagnosticList, type Expr, type NamedArg, type ParamSpec, type Pos, type Statement } from "@genui/lang";
+import { ACTIONS, compile as compileWith, DATA_SOURCES, didYouMean, FUNCTIONS, type Catalog, type ComponentSpec, type Diagnostic, type DiagnosticList, type Expr, type NamedArg, type ParamSpec, type Pos, type Statement } from "@genui/lang";
 import { COMPONENTS } from "./catalog";
 
 type Kind = "text" | "number" | "boolean" | "list" | "object";
 type Call = Extract<Expr, { type: "call" }>;
 type Method = Extract<Expr, { type: "method" }>;
 
-/** Names models use for catalog components. `bold`: the text becomes a bold title. */
-export const COMPONENT_ALIASES: Readonly<Record<string, { readonly to: string; readonly bold?: true }>> = {
-  Column: { to: "Stack" }, VStack: { to: "Stack" }, HStack: { to: "Row" },
-  Paragraph: { to: "Text" }, Heading: { to: "Text", bold: true }, Title: { to: "Text", bold: true },
+/** Names models use for catalog components. `bold`: the first arg becomes a bold title; `tone`/`chart`: a preset arg; `link`: a Button with OpenUrl. */
+type Alias = { readonly to: string; readonly bold?: true; readonly tone?: string; readonly chart?: string; readonly link?: true };
+export const COMPONENT_ALIASES: Readonly<Record<string, Alias>> = {
+  Column: { to: "Stack" }, VStack: { to: "Stack" }, Section: { to: "Stack" },
+  HStack: { to: "Row" }, Columns: { to: "Row" },
+  Paragraph: { to: "Text" }, Label: { to: "Text" },
+  Heading: { to: "Text", bold: true }, Title: { to: "Text", bold: true },
   H1: { to: "Text", bold: true }, H2: { to: "Text", bold: true }, H3: { to: "Text", bold: true },
   Alert: { to: "Callout" }, Notice: { to: "Callout" },
+  Note: { to: "Callout", tone: "info" }, Info: { to: "Callout", tone: "info" }, Tip: { to: "Callout", tone: "info" },
+  Warning: { to: "Callout", tone: "warn" }, Error: { to: "Callout", tone: "bad" }, Danger: { to: "Callout", tone: "bad" }, Success: { to: "Callout", tone: "good" },
   Img: { to: "Image" }, Picture: { to: "Image" },
+  // Toggle becomes Checklist when given options.
+  Checkbox: { to: "Toggle" }, Switch: { to: "Toggle" },
+  Dropdown: { to: "Select" }, Picker: { to: "Select" },
+  TextInput: { to: "Input" }, TextField: { to: "Input" }, Textbox: { to: "Input" },
+  Textarea: { to: "TextArea" },
+  Tag: { to: "Badge" }, Chip: { to: "Badge" }, Pill: { to: "Badge" },
+  Stat: { to: "Metric" }, KPI: { to: "Metric" },
+  ProgressBar: { to: "Progress" },
+  Accordion: { to: "Details" }, Collapse: { to: "Details" }, Collapsible: { to: "Details" },
+  Link: { to: "Button", link: true },
+  BarChart: { to: "Chart", chart: "bar" }, LineChart: { to: "Chart", chart: "line" }, PieChart: { to: "Chart", chart: "pie" },
+  AreaChart: { to: "Chart", chart: "area" }, ScatterChart: { to: "Chart", chart: "scatter" },
+  Mermaid: { to: "Diagram" }, CodeBlock: { to: "Code" },
+  Separator: { to: "Divider" }, Hr: { to: "Divider" }, HR: { to: "Divider" },
 };
 /** Param → named args read as it, when the component has that param, lacks the alias and the slot is free. */
 export const ARG_ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -86,6 +105,37 @@ function enumFix(component: string, param: ParamSpec, value: string): string | u
   const low = value.toLowerCase();
   const to = (param.name === "tone" ? TONE_SYNONYMS[low] : undefined) ?? ENUM_TABLES[`${component}.${param.name}`]?.[low] ?? values.find((v) => v.toLowerCase() === low);
   return to !== undefined && values.includes(to) ? to : undefined;
+}
+
+type ListExpr = Extract<Expr, { type: "list" }>;
+type ObjExpr = Extract<Expr, { type: "object" }>;
+const bold = (x: Expr): Expr => (strOf(x) !== null ? lit(`**${strOf(x)}**`, x.pos) : template(x, "**", "**"));
+/** Capitalised callees that aren't components: never renamed to a close component name. */
+const OTHER_CALLEES: ReadonlySet<string> = new Set([...Object.keys(FUNCTIONS), ...Object.keys(DATA_SOURCES)]);
+const TAB_LABEL = ["label", "title", "name", "tab"];
+const TAB_BODY = ["content", "children", "body", "panel", "view"];
+
+function distance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length]!;
+}
+
+/** The one catalog name within edit distance 2 (case-insensitive), else undefined. */
+export function closestComponent(name: string): string | undefined {
+  if (name.length === 0 || name[0] !== name[0]!.toUpperCase() || OTHER_CALLEES.has(name)) return undefined;
+  const low = name.toLowerCase();
+  const exact = [...SPECS.keys()].find((c) => c.toLowerCase() === low);
+  if (exact !== undefined) return exact;
+  const near = [...SPECS.keys()].filter((c) => {
+    const d = distance(low, c.toLowerCase());
+    return d <= 2 && d < name.length;
+  });
+  return near.length === 1 ? near[0] : undefined;
 }
 
 class Fixer {
@@ -182,16 +232,38 @@ class Fixer {
     let named: NamedArg[] = [...e.named];
     const alias = !own && !SPECS.has(name) ? COMPONENT_ALIASES[name] : undefined;
     if (alias !== undefined) {
-      this.fix(e.pos, `read \`${name}\` as \`${alias.to}\`${alias.bold ? " (bold)" : ""}`);
-      name = alias.to;
+      const asList = alias.to === "Toggle" && (named.some((n) => n.name === "options") || args.slice(1).some((a) => a.type === "list"));
+      const to = asList ? "Checklist" : alias.to;
+      this.fix(e.pos, `read \`${name}\` as \`${to}\`${alias.bold ? " (bold)" : ""}${alias.tone ? ` with tone "${alias.tone}"` : ""}${alias.chart ? ` with type "${alias.chart}"` : ""}${alias.link ? " with OpenUrl" : ""}`);
+      const was = name;
+      name = to;
       const first = args[0];
-      if (alias.bold && first !== undefined) args[0] = strOf(first) !== null ? lit(`**${strOf(first)}**`, first.pos) : template(first, "**", "**");
+      if (alias.bold && first !== undefined) args[0] = bold(first);
+      if (alias.tone && args.length < 2 && !named.some((n) => n.name === "tone" || ARG_ALIASES.tone!.includes(n.name))) named.push({ name: "tone", value: lit(alias.tone, e.pos), pos: e.pos });
+      if (alias.chart && !named.some((n) => n.name === "type")) args.unshift(lit(alias.chart, e.pos));
+      if (alias.link) this.link(args, named, e.pos);
+      const head = args[0];
+      if ((to === "Stack" || to === "Row") && args.length === 2 && args[1]!.type === "list" && head !== undefined && (strOf(head) !== null || head.type === "template")) {
+        const heading: Expr = { type: "call", name: "Text", args: [bold(head)], named: [], pos: head.pos };
+        const list = args[1] as ListExpr;
+        const items: Expr[] = to === "Stack" ? [heading, ...list.items] : [heading, { type: "call", name: "Row", args: [list], named: [], pos: e.pos }];
+        this.fix(head.pos, `read the ${was} title as a bold Text above it`);
+        return this.expr({ type: "call", name: "Stack", args: [{ type: "list", items, pos: list.pos }], named, pos: e.pos }, ctx);
+      }
+    } else if (!own && !SPECS.has(name)) {
+      const near = closestComponent(name);
+      if (near !== undefined) {
+        this.fix(e.pos, `read \`${name}\` as \`${near}\` (the closest component name)`);
+        name = near;
+      }
     }
     const spec = own ? undefined : SPECS.get(name);
     if (spec === undefined) return { ...e, name, args: args.map((x) => this.expr(x, "text")), named: named.map((n) => ({ ...n, value: this.expr(n.value, "text") })) };
     const params = spec.params;
     const index = (p: string) => params.findIndex((x) => x.name === p);
     const filled = (p: string) => (index(p) >= 0 && index(p) < args.length) || named.some((n) => n.name === p);
+
+    if (name === "Tabs") this.tabs(args);
 
     // Named-arg aliases (case is fixed by the validator).
     named = named.map((arg) => {
@@ -248,6 +320,49 @@ class Fixer {
       return this.expr(v, ctxOf(p));
     };
     return { ...e, name, args: args.map((x, i) => slot(x, params[i])), named: named.map((n) => ({ ...n, value: slot(n.value, params[index(n.name)]) })) };
+  }
+
+  /** Link(label, url) → Button(label, OpenUrl(url)). */
+  private link(args: Expr[], named: NamedArg[], pos: Pos): void {
+    const take = (keys: readonly string[]): Expr | undefined => {
+      const j = named.findIndex((n) => keys.includes(n.name));
+      return j < 0 ? undefined : named.splice(j, 1)[0]!.value;
+    };
+    const label = args[0] ?? take(["label", "text", "title"]);
+    let url = (args[1] !== undefined && args[1].type !== "call" ? args[1] : undefined) ?? take(["url", "href", "to", "src", "link"]);
+    if (url === undefined && args.length === 1 && /^https?:\/\//.test(strOf(args[0]) ?? "")) url = args[0];
+    if (url === undefined || label === undefined) return;
+    args.splice(0, args.length, label, { type: "call", name: "OpenUrl", args: [url], named: [], pos });
+  }
+
+  /** Tabs given as [{label, content}] or {label: panel}; label and panel counts made to match. */
+  private tabs(args: Expr[]): void {
+    const panel = (v: Expr): Expr => (v.type === "list" ? { type: "call", name: "Stack", args: [v], named: [], pos: v.pos } : v);
+    const first = args[0];
+    if (args.length === 1 && first?.type === "list" && first.items.length > 0 && first.items.every((i) => i.type === "object")) {
+      const pairs = first.items.map((i) => {
+        const en = (i as ObjExpr).entries;
+        const label = en.find((x) => TAB_LABEL.includes(x.key))?.value;
+        const body = en.find((x) => TAB_BODY.includes(x.key))?.value;
+        return label !== undefined && body !== undefined ? { label, body } : null;
+      });
+      if (pairs.every((p) => p !== null)) {
+        const ok = pairs as { label: Expr; body: Expr }[];
+        args.splice(0, 1, { type: "list", items: ok.map((p) => p.label), pos: first.pos }, { type: "list", items: ok.map((p) => panel(p.body)), pos: first.pos });
+        this.fix(first.pos, "Tabs were [{label, content}]; read them as labels and panels");
+      }
+    } else if (args.length === 1 && first?.type === "object" && first.entries.length > 0) {
+      args.splice(0, 1, { type: "list", items: first.entries.map((en) => lit(en.key, en.pos)), pos: first.pos }, { type: "list", items: first.entries.map((en) => panel(en.value)), pos: first.pos });
+      this.fix(first.pos, "Tabs were {label: panel}; read them as labels and panels");
+    }
+    const labels = args[0];
+    const panels = args[1];
+    if (labels?.type === "list" && panels?.type === "list" && labels.items.length !== panels.items.length) {
+      const n = labels.items.length;
+      const m = panels.items.length;
+      args[0] = { ...labels, items: n < m ? [...labels.items, ...Array.from({ length: m - n }, (_, k) => lit(`Tab ${n + k + 1}`, labels.pos))] : labels.items.slice(0, m) };
+      this.fix(labels.pos, `Tabs had ${n} labels for ${m} panels; ${n < m ? "added labels for the extra panels" : "dropped the labels with no panel"}`);
+    }
   }
 
   /** An input with no `$state`: a hidden state seeded with the literal, else the first option; a text literal that isn't an option becomes the label. */

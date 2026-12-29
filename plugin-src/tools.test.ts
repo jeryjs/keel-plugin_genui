@@ -20,9 +20,15 @@ function fakeHost(files: Record<string, string> = {}): BridgeHost & { bash: Retu
 
 describe("ui_check", () => {
   it("reports compile errors as isError", async () => {
-    const r = await checkSpec(fakeHost(), 'Card("x", [Buton("a")])');
+    // Tabs and Table are both one edit away, so the closest-match fix can't pick one.
+    const r = await checkSpec(fakeHost(), 'Card("x", [Tabls(["a"], [Text("a")])])');
     expect(r.isError).toBe(true);
-    expect(r.text).toMatch(/Button/);
+    expect(r.text).toMatch(/Tabs|Table/);
+  });
+
+  it("auto-fixes a typo with one close component name", async () => {
+    const r = await checkSpec(fakeHost(), 'Card("x", [Buton("a")])');
+    expect(r.isError).toBe(false);
   });
 
   it("passes a clean spec and outlines it, accepting a fenced spec", async () => {
