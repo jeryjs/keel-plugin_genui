@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import type { Value } from "@genui/lang";
 import { InTableContext } from "../host";
 import { Icon } from "../icons";
+import { Markdown } from "../markdown";
 import { RenderNode, register } from "../render";
 import { useItemFeedback } from "./feedback";
 import { seriesColor, cn, display, finiteNumber, formatNumber, isNode, isObject, list, optionalText, text, tone, type Props, type Tone } from "../values";
@@ -27,7 +28,7 @@ export function Table({ props }: { props: Props }) {
               {rows.map((row, r) => (
                 <tr key={r}>
                   {(Array.isArray(row) ? row : isObject(row) ? columns.map((c) => (row as Fields)[c] as Value) : [row]).map((cell, i) => (
-                    <td key={i} class={cn(numeric[i] && "num")}>{isNode(cell) ? <RenderNode node={cell} /> : typeof cell === "number" ? formatNumber(cell) : display(cell)}</td>
+                    <td key={i} class={cn(numeric[i] && "num")}>{isNode(cell) ? <RenderNode node={cell} /> : typeof cell === "number" ? formatNumber(cell) : typeof cell === "string" ? <Markdown text={cell} inline /> : display(cell)}</td>
                   ))}
                   {fb.enabled ? <td>{fb.controls(r, `row ${r + 1}` + (Array.isArray(row) && !isNode(row[0]) && row[0] !== undefined ? ` (${display(row[0] as Value)})` : ""), {})}</td> : null}
                 </tr>
@@ -76,8 +77,8 @@ export function Steps({ props }: { props: Props }) {
           <li key={i} class={"s-" + s}>
             <span class="g-stepmark">{s === "done" ? <Icon name="check" size={12} /> : s === "blocked" ? "!" : i + 1}</span>
             <div class="g-grow">
-              <div class="g-steptitle">{text(f.title)}{s === "blocked" ? <span class="g-small t-bad" style={{ marginLeft: "8px" }}>Blocked</span> : null}</div>
-              {detail ? <div class="g-small g-dim">{detail}</div> : null}
+              <div class="g-steptitle"><Markdown text={text(f.title)} inline />{s === "blocked" ? <span class="g-small t-bad" style={{ marginLeft: "8px" }}>Blocked</span> : null}</div>
+              {detail ? <div class="g-small g-dim"><Markdown text={detail} inline /></div> : null}
               {fb.controls(i, `step ${i + 1} (${original.title})`, original)}
             </div>
           </li>
@@ -97,7 +98,7 @@ export function Timeline({ props }: { props: Props }) {
           <li key={i}>
             <span class="g-small g-dim g-mono g-ttime">{text(f.time)}</span>
             <span class="g-tdot" style={{ background: toneVar[tone(f.tone)] }} />
-            <div class="g-grow"><div>{text(f.title)}</div>{detail ? <div class="g-small g-dim">{detail}</div> : null}</div>
+            <div class="g-grow"><div><Markdown text={text(f.title)} inline /></div>{detail ? <div class="g-small g-dim"><Markdown text={detail} inline /></div> : null}</div>
           </li>
         );
       })}

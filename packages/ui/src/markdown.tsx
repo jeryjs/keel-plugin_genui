@@ -61,7 +61,9 @@ function lines(source: string): Inline[] {
   return out;
 }
 
-export function Markdown({ text, class: className }: { text: string; class?: string }) {
+/** `inline`: marks only (bold, italic, code, links), no block wrapper, for titles, labels and cells. */
+export function Markdown({ text, class: className, inline: bare }: { text: string; class?: string; inline?: boolean }) {
+  if (bare) return <>{lines(text)}</>;
   const blocks: VNode[] = [];
   const src = text.replace(/\r\n?/g, "\n").split("\n");
   let i = 0;

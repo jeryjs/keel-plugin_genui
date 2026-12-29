@@ -21,7 +21,7 @@ export function Callout({ props }: { props: Props }) {
     <div class={"g-callout p-" + t} role="note">
       <Glyph name={CALLOUT_ICON[t]} class={t === "neutral" ? "g-dim" : "t-" + t} />
       <div class="g-grow">
-        {title ? <div style={{ fontWeight: 600 }}>{title}</div> : null}
+        {title ? <div style={{ fontWeight: 600 }}><Markdown text={title} inline /></div> : null}
         <Markdown text={text(props.text)} />
       </div>
     </div>
@@ -36,7 +36,7 @@ export function Metric({ props }: { props: Props }) {
     <div class="g-metric">
       <span class="g-small g-dim">{text(props.label)}</span>
       <span class={cn("g-metric-v", t !== "neutral" && "t-" + t)}>{text(props.value)}</span>
-      {note === null ? null : <span class="g-small g-dim">{note}</span>}
+      {note === null ? null : <span class="g-small g-dim"><Markdown text={note} inline /></span>}
       {source === null ? null : <span class="g-small g-dim">Source: {source}</span>}
     </div>
   );
@@ -64,7 +64,7 @@ export function Icon({ props }: { props: Props }) {
 
 function Cell({ value }: { value: unknown }) {
   if (isNode(value)) return <RenderNode node={value} />;
-  return <>{display(value)}</>;
+  return typeof value === "string" ? <Markdown text={value} inline /> : <>{display(value)}</>;
 }
 
 /** An object, or a list of [key, value] pairs. */
@@ -127,8 +127,8 @@ export function List({ props }: { props: Props }) {
             onKeyDown={clickable ? (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void runtime.run(run); } } : undefined}>
             {icon ? <Glyph name={icon} class={t === "neutral" ? "g-dim" : "t-" + t} /> : t !== "neutral" ? <span class={"g-dot p-" + t} /> : null}
             <div class="g-grow">
-              <div>{text(row.title)}</div>
-              {detail ? <div class="g-small g-dim">{detail}</div> : null}
+              <div><Markdown text={text(row.title)} inline /></div>
+              {detail ? <div class="g-small g-dim"><Markdown text={detail} inline /></div> : null}
               {fb.enabled ? <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{fb.controls(index, `"${original.title}"`, original)}</div> : null}
             </div>
             {value === undefined || value === null ? null : <span class="g-dim"><Cell value={value} /></span>}

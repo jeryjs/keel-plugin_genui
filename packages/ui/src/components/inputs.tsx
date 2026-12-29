@@ -1,5 +1,6 @@
 // Ported from ComicBit/bb-plugin-genui (Apache-2.0), modified
 import type { ComponentChildren } from "preact";
+import { Markdown } from "../markdown";
 import { useContext, useId, useState } from "preact/hooks";
 import type { Value } from "@genui/lang";
 import { NodeKeyContext, useHost, useRuntime } from "../host";
@@ -195,8 +196,8 @@ export function OptionCards({ props }: { props: Props }) {
               <button type="button" class="g-optcard" aria-pressed={picked} onClick={() => set(multi ? toggleIn(list(latest()), o.value) : o.value)}>
                 {img ? <img src={img} alt="" loading="lazy" /> : null}
                 {o.icon ? <Icon name={o.icon} size={18} /> : null}
-                <strong>{o.label}</strong>
-                {o.detail ? <span class="g-small g-dim">{o.detail}</span> : null}
+                <strong><Markdown text={o.label} inline /></strong>
+                {o.detail ? <span class="g-small g-dim"><Markdown text={o.detail} inline /></span> : null}
               </button>
               {fb.controls(i, `option "${o.label}"`, {})}
             </div>

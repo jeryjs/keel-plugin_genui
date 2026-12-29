@@ -136,7 +136,7 @@ export function Plan({ props }: { props: Props }) {
           <li key={i} class="d-box" style={{ opacity: marks[i] ? 1 : 0.6 }}>
             <label class="d-row" style={{ cursor: done ? "default" : "pointer" }}>
               <input type="checkbox" checked={marks[i]} disabled={done} onChange={() => setChecked(marks.map((m, k) => (k === i ? !m : m)))} />
-              <span class="d-num">{i + 1}.</span><strong class="d-grow">{shown.title}</strong>
+              <span class="d-num">{i + 1}.</span><strong class="d-grow"><Markdown text={shown.title} inline /></strong>
               {s.optional ? <Pill>optional</Pill> : null}{s.risk ? <Pill tone={RISK_TONE[s.risk]}>{s.risk} risk</Pill> : null}{s.estimate ? <span class="d-num">{s.estimate}</span> : null}
             </label>
             {shown.detail ? <Markdown text={shown.detail} /> : null}
@@ -177,7 +177,7 @@ export function Decision({ props }: { props: Props }) {
         <tbody>
           {m.criteria.map((c, ci) => (
             <tr key={ci}>
-              <td>{c.name}{c.note ? <div class="d-sub">{c.note}</div> : null}</td>
+              <td><Markdown text={c.name} inline />{c.note ? <div class="d-sub"><Markdown text={c.note} inline /></div> : null}</td>
               <td class="r"><span class="g-inline"><button type="button" class="g-iconbtn" aria-label={"Less weight on " + c.name} disabled={done} onClick={() => nudge(ci, -step)}>−</button>{round(w[ci] ?? 0, 4)}<button type="button" class="g-iconbtn" aria-label={"More weight on " + c.name} disabled={done} onClick={() => nudge(ci, step)}>+</button></span></td>
               {m.options.map((o, oi) => <td key={oi} class="r">{o.scores[ci] ?? "–"}</td>)}
             </tr>
@@ -190,11 +190,11 @@ export function Decision({ props }: { props: Props }) {
         if (o === undefined) return null;
         return (
           <li key={r.index} class="d-box">
-            <div class="d-row"><span class="d-num">#{place + 1}</span><strong class="d-grow">{o.name}</strong><span class="d-num">{round(r.total)} / {m.scale}</span>
+            <div class="d-row"><span class="d-num">#{place + 1}</span><strong class="d-grow"><Markdown text={o.name} inline /></strong><span class="d-num">{round(r.total)} / {m.scale}</span>
               <button type="button" class={place === 0 ? "g-btn v-primary" : "g-btn"} disabled={done} onClick={() => void runtime.answer(decisionMessage(m, r.index, w))}>Choose</button></div>
-            {o.pros.length > 0 ? <ul class="d-rows">{o.pros.map((p, k) => <li key={k} class="g-small"><span class="c-good">+ </span>{p}</li>)}</ul> : null}
-            {o.cons.length > 0 ? <ul class="d-rows">{o.cons.map((p, k) => <li key={k} class="g-small"><span class="c-bad">− </span>{p}</li>)}</ul> : null}
-            {o.note ? <div class="d-sub">{o.note}</div> : null}
+            {o.pros.length > 0 ? <ul class="d-rows">{o.pros.map((p, k) => <li key={k} class="g-small"><span class="c-good">+ </span><Markdown text={p} inline /></li>)}</ul> : null}
+            {o.cons.length > 0 ? <ul class="d-rows">{o.cons.map((p, k) => <li key={k} class="g-small"><span class="c-bad">− </span><Markdown text={p} inline /></li>)}</ul> : null}
+            {o.note ? <div class="d-sub"><Markdown text={o.note} inline /></div> : null}
             {feedback.controls(r.index, "option " + o.name, { name: o.name })}
           </li>
         );

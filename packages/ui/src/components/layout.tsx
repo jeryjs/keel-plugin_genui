@@ -3,6 +3,7 @@ import { useContext, useId, useState } from "preact/hooks";
 import type { UiNode } from "@genui/lang";
 import { CardDepthContext } from "../host";
 import { Icon } from "../icons";
+import { Markdown } from "../markdown";
 import { RenderNode, RenderNodes, register } from "../render";
 import { cn, finiteNumber, list, nodes, optionalText, text, type Props } from "../values";
 
@@ -10,7 +11,7 @@ import { cn, finiteNumber, list, nodes, optionalText, text, type Props } from ".
 export function Card({ props }: { props: Props }) {
   const depth = useContext(CardDepthContext);
   const title = optionalText(props.title);
-  const heading = title ? <h3 class="g-title">{title}</h3> : null;
+  const heading = title ? <h3 class="g-title"><Markdown text={title} inline /></h3> : null;
   const children = <RenderNodes nodes={nodes(props.children)} />;
   return (
     <CardDepthContext.Provider value={depth + 1}>
@@ -106,7 +107,7 @@ export function Tabs({ props }: { props: Props }) {
       <div class="g-tabs" role="tablist" onKeyDown={onKeyDown}>
         {Array.from({ length: count }, (_, index) => (
           <button key={index} type="button" role="tab" class="g-tab" id={`${id}-t${index}`} aria-selected={index === active} aria-controls={`${id}-p${index}`} tabIndex={index === active ? 0 : -1} onClick={() => setSelected(index)}>
-            {labels[index] || `Tab ${index + 1}`}
+            {labels[index] ? <Markdown text={labels[index]!} inline /> : `Tab ${index + 1}`}
           </button>
         ))}
       </div>

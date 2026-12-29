@@ -40,6 +40,7 @@ register({
 // Phase 7 groups: one chunk per group, loaded when a block first uses one of its components.
 const group = (load: () => Promise<Record<string, unknown>>, names: string) =>
   register(Object.fromEntries(names.split(" ").map((name) => [name, lazyRenderer(() => load().then((m) => m[name] as Renderer))])));
+group(() => import("./code"), "Code Snippet");
 group(() => import("./inputs-rare"), "ListEditor Rating Swatches EditableTable");
 group(() => import("./widgets"), "Timer Quiz Flashcards Walkthrough");
 group(() => import("./dev"), "Tests Json Logs StackTrace Findings Coverage Dependencies Pipeline Benchmark Waterfall Treemap");
