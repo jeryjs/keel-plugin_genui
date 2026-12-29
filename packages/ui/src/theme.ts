@@ -10,6 +10,7 @@ export const CSS = `
 --g-good:#1a7f37;--g-warn:var(--warning,#b7791f);--g-bad:var(--danger,#cf222e);--g-info:var(--g-accent);--g-r:var(--radius-sm,6px);
 display:block;width:100%;color:var(--g-text);font:inherit;line-height:1.5}
 *,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:inherit}
 .g-root{display:flex;flex-direction:column;gap:12px;min-width:0}
 .g-col{display:flex;flex-direction:column;gap:12px;min-width:0}
