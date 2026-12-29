@@ -29,7 +29,7 @@ export function useSet(props: Props, param = "value"): [Value | undefined, (valu
 export function Field({ label, id, children }: { label: string | null; id?: string; children: ComponentChildren }) {
   return (
     <div class="g-field">
-      {label ? <label class="g-label" for={id}>{label}</label> : null}
+      {label ? <label class="g-label" for={id}><Markdown text={label} inline /></label> : null}
       {children}
     </div>
   );
@@ -92,7 +92,7 @@ export function Toggle({ props }: { props: Props }) {
     <label class="g-toggle">
       <input type="checkbox" role="switch" checked={on} onChange={() => set(!on)} />
       <span class="g-switch" aria-hidden="true" />
-      {text(props.label)}
+      <span><Markdown text={text(props.label)} inline /></span>
     </label>
   );
 }
@@ -103,7 +103,7 @@ export function Choice({ props }: { props: Props }) {
     <Field label={optionalText(props.label)}>
       <div class="g-seg" role="radiogroup">
         {options(props.options).map((o, i) => (
-          <button key={i} type="button" role="radio" aria-checked={same(o.value, value)} onClick={() => set(o.value)}>{o.label}</button>
+          <button key={i} type="button" role="radio" aria-checked={same(o.value, value)} onClick={() => set(o.value)}><Markdown text={o.label} inline /></button>
         ))}
       </div>
     </Field>
@@ -119,7 +119,7 @@ export function Radio({ props }: { props: Props }) {
         {options(props.options).map((o, i) => (
           <label key={i} class="g-check">
             <input type="radio" name={name} checked={same(o.value, value)} onChange={() => set(o.value)} />
-            <span>{o.label}{o.detail ? <span class="g-small g-dim" style={{ display: "block" }}>{o.detail}</span> : null}</span>
+            <span><Markdown text={o.label} inline />{o.detail ? <span class="g-small g-dim" style={{ display: "block" }}><Markdown text={o.detail} inline /></span> : null}</span>
           </label>
         ))}
       </div>
@@ -136,11 +136,14 @@ export function Select({ props }: { props: Props }) {
     <Field label={optionalText(props.label)} id={id}>
       <select id={id} class="g-input" value={index < 0 ? "" : String(index)} onChange={(e) => { const o = opts[Number((e.currentTarget as HTMLSelectElement).value)]; if (o) set(o.value); }}>
         {index < 0 ? <option value="" disabled>Choose…</option> : null}
-        {opts.map((o, i) => <option key={i} value={String(i)}>{o.label}</option>)}
+        {opts.map((o, i) => <option key={i} value={String(i)}>{plain(o.label)}</option>)}
       </select>
     </Field>
   );
 }
+
+/** An <option> holds text only: drop bold/italic/code marks. */
+const plain = (s: string) => s.replace(/(\*\*|\*|`)(.+?)\1/g, "$2");
 
 function toggleIn(current: readonly Value[], v: Value): Value[] {
   return current.some((x) => same(x, v)) ? current.filter((x) => !same(x, v)) : [...current, v];
@@ -155,7 +158,7 @@ export function Checklist({ props }: { props: Props }) {
         {options(props.options).map((o, i) => (
           <label key={i} class="g-check">
             <input type="checkbox" checked={current.some((x) => same(x, o.value))} onChange={() => set(toggleIn(list(latest()), o.value))} />
-            <span>{o.label}{o.detail ? <span class="g-small g-dim" style={{ display: "block" }}>{o.detail}</span> : null}</span>
+            <span><Markdown text={o.label} inline />{o.detail ? <span class="g-small g-dim" style={{ display: "block" }}><Markdown text={o.detail} inline /></span> : null}</span>
           </label>
         ))}
       </div>

@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import type { Value } from "@genui/lang";
 import { Icon } from "../icons";
+import { Markdown } from "../markdown";
 import { cn, display, finiteNumber, isObject, list, optionalText, text, type Props } from "../values";
 import { bound, Field, same, useSet } from "./inputs";
 
@@ -81,7 +82,7 @@ export function EditableTable({ props }: { props: Props }) {
     <Field label={optionalText(props.label)}>
       <div class="g-tablewrap">
         <table class="g-table">
-          <thead><tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}<th aria-label="Actions" /></tr></thead>
+          <thead><tr>{columns.map((c) => <th key={c.key}><Markdown text={c.label} inline /></th>)}<th aria-label="Actions" /></tr></thead>
           <tbody>
             {rows.map((row, i) => (
               <tr key={i}>

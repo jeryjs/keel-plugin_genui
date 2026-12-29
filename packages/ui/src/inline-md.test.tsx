@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Phase 14 §2: inline markdown in prose fields (marks only, no block wrapper); Badge stays plain.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browserAdapter } from "./host";
 import { renderBlock } from "./block";
 import { clearBlocks } from "./store";
@@ -93,5 +93,40 @@ describe("inline markdown", () => {
     const opt = boxes.find((b) => b.textContent!.includes("Choose") && b.querySelector("strong strong"))!;
     expectInline(opt.querySelector("strong.d-grow"));
     expect(opt.querySelector("em")?.textContent).toBe("cheap");
+  });
+});
+
+describe("inline markdown in input labels (phase 15)", () => {
+  it("Field labels, Toggle, Choice, Radio, Checklist; Select options stay plain", async () => {
+    const root = await mount([
+      '$on = false', '$c = "a"', '$r = "a"', '$l = []', '$s = "a"', '$t = ""',
+      'Card("x", [',
+      '  Toggle($on, "**bold** on"),',
+      '  Choice($c, ["**bold**", "b"], label: "**bold** choice"),',
+      '  Radio($r, [{value: "a", title: "**bold**", detail: "*it* detail"}], label: "r"),',
+      '  Checklist($l, ["**bold**"], label: "c"),',
+      '  Select($s, ["**a**"], label: "**bold** pick"),',
+      '  Input($t, label: "**bold** name")',
+      '])',
+    ].join("\n"));
+    const marked = [...root.querySelectorAll(".g-label")].filter((l) => l.querySelector("strong"));
+    expect(marked.map((l) => l.textContent)).toEqual(["bold choice", "bold pick", "bold name"]);
+    for (const l of marked) expectInline(l);
+    expectInline(root.querySelector(".g-toggle"));
+    expectInline(root.querySelector('.g-seg [role="radio"]'));
+    const checks = root.querySelectorAll(".g-check");
+    expectInline(checks[0]!);
+    expect(checks[0]!.querySelector("em")?.textContent).toBe("it");
+    expectInline(checks[1]!);
+    expect(root.querySelector("option:not([disabled])")?.textContent).toBe("a");
+    const name = marked[2]!;
+    expect(root.querySelector('[id="' + name.getAttribute("for") + '"]')?.tagName).toBe("INPUT");
+  });
+
+  it("EditableTable column headers (lazy chunk)", async () => {
+    const root = await mount('$rows = []\nEditableTable($rows, ["**bold**"], label: "*it* rows")');
+    await vi.waitFor(() => expect(root.querySelector("th")).not.toBeNull());
+    expectInline(root.querySelector("th"));
+    expect(root.querySelector(".g-label em")?.textContent).toBe("it");
   });
 });
