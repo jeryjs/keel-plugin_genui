@@ -2,7 +2,7 @@
 // Diff and Diagram (lazy chunk, split from code.tsx to keep the first load small).
 // Diagram asks the host for Mermaid (HostAdapter.mermaid) and otherwise shows
 // the source and its details list.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { useHost } from "../host";
 import { Markdown } from "../markdown";
 import { RenderNodes } from "../render";
@@ -44,6 +44,9 @@ export function mermaidIds(source: string): string[] {
   return ids;
 }
 
+/** A mermaid element id that belongs to node `id` (mermaid wraps it: flowchart-id-0). */
+const isNodeId = (gid: string, id: string) => gid === id || gid.includes("-" + id + "-") || gid.endsWith("-" + id);
+
 export function Diagram({ props }: { props: Props }) {
   const host = useHost();
   const source = text(props.mermaid);
@@ -51,6 +54,11 @@ export function Diagram({ props }: { props: Props }) {
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Nodes with details are clickable: .g-click gives them the pointer cursor.
+  useEffect(() => {
+    for (const g of box.current?.querySelectorAll(".node[id]") ?? []) if (details.some(([id]) => isNodeId(g.id, id))) g.classList.add("g-click");
+  });
   useEffect(() => {
     if (!host.mermaid) return;
     let live = true;
@@ -62,9 +70,9 @@ export function Diagram({ props }: { props: Props }) {
     <div class="g-col">
       {svg !== null ? (
         // The host's mermaid output (strict security level) is trusted SVG; clicks map node ids to details.
-        <div class="g-diagram" dangerouslySetInnerHTML={{ __html: svg }} onClick={(e) => {
+        <div ref={box} class="g-diagram" dangerouslySetInnerHTML={{ __html: svg }} onClick={(e) => {
           const g = (e.target as Element).closest("[id]");
-          const hit = g && details.find(([id]) => g.id === id || g.id.includes("-" + id + "-") || g.id.endsWith("-" + id));
+          const hit = g && details.find(([id]) => isNodeId(g.id, id));
           if (hit) setOpen(open === hit[0] ? null : hit[0]);
         }} />
       ) : (

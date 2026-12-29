@@ -61,7 +61,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .g-kv dt{color:var(--g-dim)}.g-kv dd{margin:0;overflow-wrap:anywhere}
 .g-img{max-width:100%;border-radius:8px;display:block}
 .g-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--g-border);background:var(--g-bg);border-radius:var(--g-r);padding:5px 12px;cursor:pointer;font-size:13px;font-weight:500;line-height:20px}
-.g-btn:hover{background:var(--g-elev)}.g-btn:disabled{opacity:.5;cursor:default}
+.g-btn:hover{background:var(--g-elev)}.g-btn:disabled{opacity:.5}
 .g-btn.v-primary{background:var(--g-accent);border-color:var(--g-accent);color:var(--g-on-accent)}
 .g-btn.v-destructive{color:var(--g-bad);border-color:color-mix(in srgb,var(--g-bad) 40%,transparent)}
 .g-btn[aria-pressed=true]{border-color:var(--g-accent);background:var(--g-accent-soft)}
@@ -141,6 +141,8 @@ textarea.g-input{resize:vertical}
 .g-lined .g-ln::before{content:attr(data-n);display:inline-block;width:3em;margin-right:12px;text-align:right;color:var(--g-faint)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 :host([data-motion=off]) *{animation:none!important;transition:none!important}
+button,[role=button],[role=tab],[role=radio],[role=switch],summary,select,input[type=checkbox],input[type=radio],.g-click{cursor:pointer}
+:disabled:not(.g-swatch),[aria-disabled=true]{cursor:not-allowed!important}
 /* Tone classes last so they win over base colors at equal specificity. */
 .t-good{color:var(--g-good)}.t-warn{color:var(--g-warn)}.t-bad{color:var(--g-bad)}.t-info{color:var(--g-info)}
 `;
