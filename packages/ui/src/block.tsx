@@ -11,6 +11,7 @@ import { RenderNodes } from "./render";
 import { BLOCK_CLASS, blockRecord, fallbackKey, migrateBlock, notify, resolveKeyAfterMount, type BlockRecord } from "./store";
 import { CSS } from "./theme";
 import { trackMotion } from "./settings";
+import { SourceToggle, SOURCE_CSS } from "./source";
 import "./components";
 
 /** How long a broken block must stay unchanged before its diagnostics show (the reply may still be writing it). */
@@ -236,20 +237,27 @@ export interface RenderContext {
 /** Keel's reasoning containers: the inline panel, the tool inspector's thinking view and the thinking log inspector. */
 export const REASONING = ".thinking, .thinking-body, .tool-inspector-thinking-container, .pi-we-inspector-thinking-text, .thinking-inspector-content, .thinking-markdown";
 
-export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapter = browserAdapter()): HTMLElement {
+/** Renderer options; the Plugin page gallery turns the `</>` source toggle off (it has its own). */
+export interface RenderOptions {
+  readonly source?: boolean;
+}
+
+export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapter = browserAdapter(), options: RenderOptions = {}): HTMLElement {
+  const source = options.source !== false;
   const el = document.createElement("div");
   el.className = BLOCK_CLASS;
   trackMotion(el);
   const fallback = fallbackKey(code);
   const early = blockRecord(fallback);
   if (early.height !== null) el.style.minHeight = early.height + "px";
-  const root = attachShadowRoot(el, CSS);
+  const root = attachShadowRoot(el, source ? CSS + SOURCE_CSS : CSS);
   const mount = document.createElement("div");
   root.appendChild(mount);
   const draw = (key: string, keyed: boolean) =>
     render(
       <HostContext.Provider value={host}>
         <Block code={code} storeKey={key} host={host} keyed={keyed} />
+        {source && keyed ? <SourceToggle code={code} recordKey={key} host={host} /> : null}
       </HostContext.Provider>,
       mount,
     );

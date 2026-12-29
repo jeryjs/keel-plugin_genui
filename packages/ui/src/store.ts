@@ -17,23 +17,7 @@
 import type { DataRuntime, LoadedData, Value } from "@genui/lang";
 
 export interface BlockRecord {
-  /** $state values the user changed (keys without `// Block store: per-block UI state that outlives the DOM element.
-//
-// Why module-level: Keel calls renderers.ui(code, ctx) again with a brand-new
-// element on every code change while a reply streams, and remounts rows when
-// they scroll back into view. Component state (useState) dies with each
-// element, so the values the user moved ($state) and the height the block
-// last settled at live here instead, keyed per block.
-//
-// Why msgId:fenceIndex: the renderer is not told which message or fence it
-// renders. After mount the element sits inside [data-msg-id], and its index
-// among that message's .genui-block elements identifies the fence; both are
-// stable across streaming re-invocations and remounts. Before mount (the
-// first render happens on a detached element) or outside a message (tests,
-// previews) there is no message, so the key falls back to a hash of the
-// code's $state declarations: stable while the rest of the block streams in.
-// When the real key resolves, the fallback record migrates to it.
-). */
+  /** $state values the user changed (keys without `$`). */
   changed: Record<string, Value>;
   /** Height in px the block last settled at, to reserve on remount. */
   height: number | null;
@@ -45,12 +29,14 @@ export interface BlockRecord {
   appStorage: Record<string, string> | null;
   /** Answers this block sent, in order (spec 05): its choices fold to these. */
   sent: string[];
+  /** The `</>` source panel is open. */
+  showSource: boolean;
   /** Mounted views to re-render when the record changes outside them. */
   readonly listeners: Set<() => void>;
 }
 
 function newRecord(): BlockRecord {
-  return { changed: {}, height: null, data: new Map(), live: null, appStorage: null, sent: [], listeners: new Set() };
+  return { changed: {}, height: null, data: new Map(), live: null, appStorage: null, sent: [], showSource: false, listeners: new Set() };
 }
 
 /** Re-renders every view of the record. */

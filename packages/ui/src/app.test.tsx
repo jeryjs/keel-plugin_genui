@@ -46,7 +46,7 @@ describe("app renderer", () => {
     const frame = root.querySelector("iframe")!;
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame.getAttribute("srcdoc")).toContain("Content-Security-Policy");
-    expect([...root.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Full screen", "Download"]);
+    expect([...root.querySelectorAll(".a-bar button")].map((b) => b.textContent)).toEqual(["Full screen", "Download"]);
     el.remove();
   });
   it("waits while the fence streams", async () => {

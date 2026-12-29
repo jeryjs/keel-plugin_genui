@@ -1,4 +1,4 @@
-export { renderBlock, Block, attachShadowRoot, SETTLE_MS, type RenderContext } from "./block";
+export { renderBlock, Block, attachShadowRoot, SETTLE_MS, type RenderContext, type RenderOptions } from "./block";
 export { browserAdapter, HostContext, RuntimeContext, useHost, useRuntime, type HostAdapter, type UiRuntime } from "./host";
 export { blockRecord, clearBlocks, fallbackKey, mountedKey, MAX_BLOCKS } from "./store";
 export { registered } from "./render";

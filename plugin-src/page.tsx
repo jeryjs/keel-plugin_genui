@@ -107,7 +107,7 @@ function LazyUsage({ client }: { client: BridgeClient }) {
 function Live({ code, app, host }: { code: string; app: boolean; host: HostAdapter }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = app ? renderApp(code, host) : renderBlock(code, undefined, host);
+    const el = app ? renderApp(code, host, { source: false }) : renderBlock(code, undefined, host, { source: false });
     box.current?.replaceChildren(el);
   }, [code, app, host]);
   return <div ref={box} />;

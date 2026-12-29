@@ -85,7 +85,7 @@ describe("data wiring", () => {
     (root.querySelectorAll("button")[1] as HTMLButtonElement).click();
     await tick();
     expect(send).toHaveBeenCalledWith("No");
-    expect(root.querySelectorAll("button").length).toBe(0);
+    expect(root.querySelectorAll(".g-root button").length).toBe(0);
     expect(root.querySelector(".g-picked")?.textContent).toBe("No");
     root = mount(code, browserAdapter({ send }));
     await tick();
