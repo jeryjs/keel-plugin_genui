@@ -34,7 +34,7 @@ describe("source toggle", () => {
     toggle.click();
     await tick(10);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    expect(root.querySelector(".g-src pre")!.textContent).toBe(CODE);
+    await vi.waitFor(() => expect(root.querySelector(".g-src pre")!.textContent).toBe(CODE));
     root.querySelector<HTMLButtonElement>(".g-srcc")!.click();
     await tick(10);
     expect(copy).toHaveBeenCalledWith(CODE);
@@ -50,7 +50,7 @@ describe("source toggle", () => {
     expect(blockRecord("m1:0").showSource).toBe(true);
     root = await mount(renderBlock(CODE));
     expect(toggleOf(root)!.getAttribute("aria-pressed")).toBe("true");
-    expect(root.querySelector(".g-src pre")?.textContent).toBe(CODE);
+    await vi.waitFor(() => expect(root.querySelector(".g-src pre")?.textContent).toBe(CODE));
   });
 
   it("is left out when opted out (Plugin page gallery) and in reasoning", async () => {
@@ -66,7 +66,7 @@ describe("source toggle", () => {
     const root = await mount(renderApp(APP, browserAdapter()), 150);
     toggleOf(root)!.click();
     await tick(10);
-    expect(root.querySelector(".g-src pre")!.textContent).toBe(APP);
+    await vi.waitFor(() => expect(root.querySelector(".g-src pre")!.textContent).toBe(APP));
     expect(root.lastElementChild!.querySelector(".g-src")).not.toBeNull();
     const off = await mount(renderApp(APP, browserAdapter(), { source: false }), 150);
     expect(toggleOf(off)).toBeNull();
