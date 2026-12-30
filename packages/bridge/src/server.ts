@@ -254,8 +254,9 @@ async function dispatch(host: BridgeHost, request: Request, clientId: string | u
       const id = typeof conversation?.conversationId === "string" ? conversation.conversationId : null;
       if (id === null) throw new Error("No active conversation to send to");
       const result = await host.prompt(id, { text: request.text });
-      if (!result.ok) throw new Error(result.error ?? "Couldn't send");
-      return null;
+      // An explicit refusal (e.g. KEEL/ACP chats host.prompt can't reach) is the only case
+      // the tab may fall back to its composer; anything else must never trigger a second send.
+      return result.ok ? { delivered: true } : { delivered: false, error: result.error ?? "Couldn't send" };
     }
     case "settings":
       return settingsOf(host);

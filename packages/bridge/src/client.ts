@@ -60,8 +60,9 @@ export class BridgeClient implements DataHost {
   }
 
   /** Sends text as the user's next message in this client's active conversation. */
-  async send(text: string): Promise<void> {
-    await this.request({ op: "send", text });
+  /** Resolves to the server's verdict: `{delivered: false}` only when host.prompt refused the text. */
+  async send(text: string): Promise<unknown> {
+    return this.request({ op: "send", text });
   }
 
   /** The server's effective settings now (op "settings"). */

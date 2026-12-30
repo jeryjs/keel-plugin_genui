@@ -25,15 +25,14 @@ export function keelAdapter(ctx: BridgeContext | undefined): HostAdapter {
   adapter = browserAdapter({
     data: bridge,
     send: async (text) => {
-      try {
-        if (bridge === null) throw new Error("Not connected to Keel");
-        await bridge.send(text);
-      } catch (cause) {
-        // Keel 0.138's host.prompt writes through the pi service only, so on other
-        // engines (KEEL, ACP) it answers "unknown conversation". Fall back to the
-        // composer: draft the text and press its own Send button.
-        if (!composeAndSubmit(text)) throw cause;
-      }
+      if (bridge === null) throw new Error("Not connected to Keel");
+      // A timeout or error may come after host.prompt already posted the message, so
+      // only an explicit refusal falls back to the composer (else the answer goes twice).
+      const verdict = await bridge.send(text);
+      if (!refused(verdict)) return;
+      // Keel 0.138's host.prompt only reaches pi chats; KEEL/ACP chats answer through the composer.
+      if (draftText().trim() !== "") throw new Error("Not sent: your message box has a draft. Send or clear it, then click again.");
+      if (!composeAndSubmit(text)) throw new Error((verdict as { error?: string }).error ?? "Couldn't send");
     },
     // Keel's compose appends to the draft on a new line, so queued answers stack.
     queue: (text) => {
@@ -87,6 +86,17 @@ export function listenForCompose(pluginId: string, target: EventTarget = globalT
  * Drafts `text` into Keel's composer and submits it (the submit logic is a lazy chunk).
  * False when there is no composer; a draft that can't be submitted is logged.
  */
+/** True when the server says host.prompt refused the text (nothing was posted). */
+export function refused(verdict: unknown): boolean {
+  return typeof verdict === "object" && verdict !== null && (verdict as { delivered?: unknown }).delivered === false;
+}
+
+/** The composer's current draft, so a fallback never submits what the user is typing. */
+export function draftText(doc: Document = document): string {
+  const el = doc.querySelector<HTMLElement>('[data-pi-anchor="composer"] textarea, [data-pi-anchor="composer"] [contenteditable="true"]');
+  return el === null ? "" : el instanceof HTMLTextAreaElement ? el.value : (el.textContent ?? "");
+}
+
 export function composeAndSubmit(text: string): boolean {
   if (!webUiHost()?.compose?.({ text })) return false;
   void import("./submit")

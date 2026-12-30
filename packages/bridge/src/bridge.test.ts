@@ -135,6 +135,10 @@ describe("server dispatcher", () => {
     expect(cap({ big: "x".repeat(50) }, 20)).toMatchObject({ ok: false });
   });
 
+  it("reports a refused send as delivered: false instead of an error", async () => {
+    const host = { ...fakeHost(), prompt: async () => ({ ok: false, error: "unknown conversation" }) };
+    expect(await handle(host as never, req({ op: "send", text: "yes" }), "c1")).toMatchObject({ ok: true, data: { delivered: false, error: "unknown conversation" } });
+  });
   it("serveBridge replies to the sender only", async () => {
     let handler: ((payload: unknown, from?: string) => void) | null = null;
     const sendTo = vi.fn();
@@ -166,7 +170,7 @@ describe("client", () => {
     await expect(client.mutate("shell", { cmd: "fail" })).rejects.toThrow(/Command failed/);
     expect(await client.read("a.json", false)).toEqual({ ok: true, value: { x: 1 } });
     expect(await client.read("a.json", true)).toEqual({ ok: true, value: '{"x":1}' });
-    await expect(client.send("hi")).resolves.toBeUndefined();
+    await expect(client.send("hi")).resolves.toEqual({ delivered: true });
     expect(client.size).toBe(0);
   });
 

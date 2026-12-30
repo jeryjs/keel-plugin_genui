@@ -288,7 +288,10 @@ export function mountPage(el: HTMLElement, ctx: PageContext): () => void {
   syncSettings(client);
   const host = browserAdapter({
     data: client,
-    send: (text) => client.send(text),
+    send: async (text) => {
+      const verdict = (await client.send(text)) as { delivered?: boolean; error?: string } | null;
+      if (verdict?.delivered === false) throw new Error(verdict.error ?? "Couldn't send");
+    },
     queue: (text) => {
       if (!insertIntoChat(text)) throw new Error("No composer to queue into");
     },
