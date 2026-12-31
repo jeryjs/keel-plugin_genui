@@ -4,9 +4,9 @@ Status
 - [x] Usage mining (Part 1.1): findings below
 - [x] Recurring classes fixed (Part 1.2): fixes.ts + repairs-corpus tests
 - [x] Error callout (Part 1.3)
-- [ ] CSS polish (Part 2)
-- [ ] Live check, both themes
-- [ ] Release v0.2.0
+- [x] CSS polish (Part 2)
+- [x] Live check, both themes
+- [x] Release v0.2.0
 
 ## Usage findings
 
@@ -33,3 +33,9 @@ Compile and eval errors show as a compact callout: an icon, the first error, and
 
 ## Budget
 Code highlighting and the rare-input CSS (Rating, Swatches, EditableTable cells) ship with their lazy chunks, which frees ~1 KB of eager load (150.2 → 149.2 KB).
+
+## Live check (Keel, new agent-browser tab, plugin rescanned, Plugin page only)
+- Dark (flow-ink): .scratch/e2e/phase16-{decision,metric,table,tabs,steps,button,form,callout,chart,map,followups,error}-dark.png; sheets phase16-sheet-dark.jpg, phase16-sheet2-dark.jpg.
+- Light (flow-light CSS overlaid in that tab only, background verified #ffffff): phase16-*-light.png; sheet phase16-sheet-light.jpg.
+- Error callout: first error + "+2 more" collapsed, full text via the source toggle, in both themes; Keel's composer untouched.
+- Before: .scratch/e2e/phase15-01-cards.png, phase7-decision.png, phase8b-decision.jpg.
