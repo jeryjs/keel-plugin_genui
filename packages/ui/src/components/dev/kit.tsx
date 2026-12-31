@@ -44,7 +44,11 @@ mark.d-mark{background:color-mix(in srgb,var(--g-warn) 35%,transparent);color:in
 .d-tablewrap{overflow-x:auto}
 .d-table{width:100%;border-collapse:collapse;font-size:13px}
 .d-table th{text-align:left;font-weight:500;color:var(--g-dim);font-size:12px;padding:4px 8px;border-bottom:1px solid var(--g-border);white-space:nowrap}
-.d-table td{padding:5px 8px;border-bottom:1px solid var(--g-border-soft);vertical-align:baseline}
+.d-table td{padding:6px 8px;border-bottom:1px solid var(--g-border-soft);vertical-align:middle}
+.d-table thead th{position:sticky;top:0;background:var(--g-bg)}
+.d-table .d-win{background:color-mix(in srgb,var(--g-good) 9%,transparent)}.d-table th.d-win{color:var(--g-good);font-weight:600}
+.d-wt{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--g-border);border-radius:6px;padding:0 2px}.d-wt>.g-iconbtn{padding:1px 6px;line-height:18px}
+.d-lead{border-color:color-mix(in srgb,var(--g-good) 45%,var(--g-border));box-shadow:0 0 0 1px color-mix(in srgb,var(--g-good) 25%,transparent)}
 .d-table .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .d-track{position:relative;height:16px;min-width:120px}
 .d-track>div{position:absolute;top:3px;bottom:3px;min-width:2px;border-radius:3px;background:var(--g-accent)}

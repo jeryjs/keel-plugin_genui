@@ -5,6 +5,7 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 ## [Unreleased]
 
 ### Fixed
+- Decision: score columns line up, the weight steppers are compact, and the leading option is clearly highlighted.
 - Strings broken across lines and `${x}` written outside backticks now render as auto-fixed cards instead of failing.
 - A block-bodied arrow function (`=> { const …; return … }`) now reports the real cause first.
 

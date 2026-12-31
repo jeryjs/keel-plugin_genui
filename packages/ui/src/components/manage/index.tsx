@@ -173,23 +173,23 @@ export function Decision({ props }: { props: Props }) {
       <Style />
       <Head title="Decision" sub={sub} />
       <div class="d-tablewrap"><table class="d-table">
-        <thead><tr><th>Criterion</th><th class="r">Weight</th>{m.options.map((o, i) => <th key={i} class="r" style={{ color: top?.index === i ? "var(--g-good)" : undefined }}>{o.name}</th>)}</tr></thead>
+        <thead><tr><th>Criterion</th><th class="r">Weight</th>{m.options.map((o, i) => <th key={i} class={top?.index === i ? "r d-win" : "r"}>{o.name}</th>)}</tr></thead>
         <tbody>
           {m.criteria.map((c, ci) => (
             <tr key={ci}>
               <td><Markdown text={c.name} inline />{c.note ? <div class="d-sub"><Markdown text={c.note} inline /></div> : null}</td>
-              <td class="r"><span class="g-inline"><button type="button" class="g-iconbtn" aria-label={"Less weight on " + c.name} disabled={done} onClick={() => nudge(ci, -step)}>−</button>{round(w[ci] ?? 0, 4)}<button type="button" class="g-iconbtn" aria-label={"More weight on " + c.name} disabled={done} onClick={() => nudge(ci, step)}>+</button></span></td>
-              {m.options.map((o, oi) => <td key={oi} class="r">{o.scores[ci] ?? "–"}</td>)}
+              <td class="r"><span class="d-wt"><button type="button" class="g-iconbtn" aria-label={"Less weight on " + c.name} disabled={done} onClick={() => nudge(ci, -step)}>−</button>{round(w[ci] ?? 0, 4)}<button type="button" class="g-iconbtn" aria-label={"More weight on " + c.name} disabled={done} onClick={() => nudge(ci, step)}>+</button></span></td>
+              {m.options.map((o, oi) => <td key={oi} class={top?.index === oi ? "r d-win" : "r"}>{o.scores[ci] ?? "–"}</td>)}
             </tr>
           ))}
-          <tr><td><strong>Weighted</strong></td><td />{m.options.map((_, oi) => <td key={oi} class="r"><strong>{round(totals.get(oi) ?? 0)}</strong></td>)}</tr>
+          <tr><td><strong>Weighted</strong></td><td />{m.options.map((_, oi) => <td key={oi} class={top?.index === oi ? "r d-win" : "r"}><strong>{round(totals.get(oi) ?? 0)}</strong></td>)}</tr>
         </tbody>
       </table></div>
       <ul class="d-rows d-gap">{ranked.map((r, place) => {
         const o = m.options[r.index];
         if (o === undefined) return null;
         return (
-          <li key={r.index} class="d-box">
+          <li key={r.index} class={place === 0 ? "d-box d-lead" : "d-box"}>
             <div class="d-row"><span class="d-num">#{place + 1}</span><strong class="d-grow"><Markdown text={o.name} inline /></strong><span class="d-num">{round(r.total)} / {m.scale}</span>
               <button type="button" class={place === 0 ? "g-btn v-primary" : "g-btn"} disabled={done} onClick={() => void runtime.answer(decisionMessage(m, r.index, w))}>Choose</button></div>
             {o.pros.length > 0 ? <ul class="d-rows">{o.pros.map((p, k) => <li key={k} class="g-small"><span class="c-good">+ </span><Markdown text={p} inline /></li>)}</ul> : null}
