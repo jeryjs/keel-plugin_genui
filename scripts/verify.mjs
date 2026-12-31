@@ -6,6 +6,19 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 
+// package.json, plugin/manifest.json and the newest CHANGELOG.md entry must share one version.
+{
+  const { readFileSync: read } = await import("node:fs");
+  const version = JSON.parse(read("package.json", "utf8")).version;
+  const manifest = JSON.parse(read("plugin/manifest.json", "utf8")).version;
+  const newest = /^## \[(\d+\.\d+\.\d+)\]/m.exec(read("CHANGELOG.md", "utf8"))?.[1];
+  if (manifest !== version || newest !== version) {
+    console.error(`version: package ${version}, manifest ${manifest}, changelog ${newest} must match`);
+    process.exitCode = 1;
+  } else console.log(`version: ${version} (package, manifest, changelog)`);
+}
+
+
 const dir = process.argv[2] ?? "gallery";
 const out = await build({
   stdin: {
@@ -93,16 +106,4 @@ async function lintApps() {
   }
   console.log(`verify: ${pages.length - bad}/${pages.length} app examples clean`);
   return bad > 0;
-}
-
-// package.json, plugin/manifest.json and the newest CHANGELOG.md entry must share one version.
-{
-  const { readFileSync: read } = await import("node:fs");
-  const version = JSON.parse(read("package.json", "utf8")).version;
-  const manifest = JSON.parse(read("plugin/manifest.json", "utf8")).version;
-  const newest = /^## \[(\d+\.\d+\.\d+)\]/m.exec(read("CHANGELOG.md", "utf8"))?.[1];
-  if (manifest !== version || newest !== version) {
-    console.error(`version: package ${version}, manifest ${manifest}, changelog ${newest} must match`);
-    process.exitCode = 1;
-  } else console.log(`version: ${version} (package, manifest, changelog)`);
 }

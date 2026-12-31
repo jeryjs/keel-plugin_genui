@@ -4,6 +4,13 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
+### Fixed
+- The changelog listed 0.2.0 twice; the duplicate heading is gone.
+- `npm run verify` now actually checks that package.json, the manifest and the changelog share one version (the check sat after an early exit and never ran).
+- The phase 16 usage scan and live check are recorded in its spec.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

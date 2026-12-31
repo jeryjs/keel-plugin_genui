@@ -3,7 +3,7 @@
   "id": "genui",
   "name": "Generative UI",
   "nameEn": "Generative UI",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Agents answer with live, interactive cards rendered inline in chat.",
   "descriptionEn": "Agents answer with live, interactive cards rendered inline in chat.",
   "icon": "▦",
