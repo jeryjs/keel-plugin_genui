@@ -6,6 +6,8 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 
 ## [0.2.0] - 2026-12-31
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 - Cards that stream in fade in gently; history and remounted cards never animate, and the animations setting and reduced motion turn it off.
 
