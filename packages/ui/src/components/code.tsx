@@ -83,3 +83,6 @@ export function snippetLines(content: string, from: number, to: number | null): 
 }
 
 register({ Code, Snippet });
+
+/** Code highlighting and line numbers: ships with this lazy chunk, not the eager theme. */
+export const CSS = ".g-codelang{position:absolute;right:36px;top:8px;font-size:11px;color:var(--g-faint)}.g-copy{position:absolute;right:4px;top:4px}\n.k-k{color:#8250df}.k-s{color:#0a7a3d}.k-n{color:#b35900}.k-c{color:var(--g-faint);font-style:italic}\n.g-lined .g-ln::before{content:attr(data-n);display:inline-block;width:3em;margin-right:12px;text-align:right;color:var(--g-faint)}";

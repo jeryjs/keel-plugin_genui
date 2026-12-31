@@ -28,8 +28,8 @@ export function lazyRenderer(load: () => Promise<Renderer>): Renderer {
 const styled = (Inner: Renderer, css: string): Renderer => ({ props }) => <><style>{css}</style><Inner props={props} /></>;
 
 register({
-  Diff: lazyRenderer(() => import("./diagram").then((m) => styled(m.Diff, m.CSS))),
-  Diagram: lazyRenderer(() => import("./diagram").then((m) => styled(m.Diagram, m.CSS))),
+  Diff: lazyRenderer(() => Promise.all([import("./diagram"), import("./code")]).then(([m, c]) => styled(m.Diff, m.CSS + c.CSS))),
+  Diagram: lazyRenderer(() => Promise.all([import("./diagram"), import("./code")]).then(([m, c]) => styled(m.Diagram, m.CSS + c.CSS))),
 });
 register({ Chart: lazyRenderer(() => import("./chart").then((m) => styled(m.Chart, m.CSS))) });
 register({
@@ -39,7 +39,7 @@ register({
 
 // Phase 7 groups: one chunk per group, loaded when a block first uses one of its components.
 const group = (load: () => Promise<Record<string, unknown>>, names: string) =>
-  register(Object.fromEntries(names.split(" ").map((name) => [name, lazyRenderer(() => load().then((m) => m[name] as Renderer))])));
+  register(Object.fromEntries(names.split(" ").map((name) => [name, lazyRenderer(() => load().then((m) => (typeof m.CSS === "string" ? styled(m[name] as Renderer, m.CSS) : (m[name] as Renderer))))])));
 group(() => import("./code"), "Code Snippet");
 group(() => import("./inputs-rare"), "ListEditor Rating Swatches EditableTable");
 group(() => import("./widgets"), "Timer Quiz Flashcards Walkthrough");

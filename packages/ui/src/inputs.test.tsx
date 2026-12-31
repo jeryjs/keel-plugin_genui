@@ -77,6 +77,8 @@ describe("inputs update derived values", () => {
 
   it("ListEditor", async () => {
     const root = await mount('$l = ["a"]\nListEditor($l)\nText("n=" + $l.length)');
+    // ListEditor is a lazy chunk (with its own CSS): wait for it rather than a fixed tick.
+    await vi.waitFor(() => expect(root.querySelector(".g-listrow input")).not.toBeNull());
     const inputs = root.querySelectorAll("input");
     type(inputs[inputs.length - 1]!, "b");
     await tick();

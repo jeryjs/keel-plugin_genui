@@ -451,11 +451,107 @@ export function fixStatements(statements: readonly Statement[], diagnostics: Dia
 
 const FENCE = /^\s*`{3,}\s*ui[^\n]*\n([\s\S]*?)\n\s*`{3,}\s*$/;
 
+/** Raw newlines inside "…" / '…' strings, kept as \n escapes (phase 16: a long Table cell wrapped mid-string). */
+export function joinBrokenStrings(source: string): string | null {
+  let out = "";
+  let quote: string | null = null;
+  let changed = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    if (quote === null) {
+      if (c === "/" && source[i + 1] === "/") {
+        const end = source.indexOf("\n", i);
+        const stop = end < 0 ? source.length : end;
+        out += source.slice(i, stop);
+        i = stop - 1;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") quote = c;
+      out += c;
+    } else if (c === "\\") {
+      out += c + (source[i + 1] ?? "");
+      i++;
+    } else if (c === quote) {
+      quote = null;
+      out += c;
+    } else if (c === "\n" && quote !== "`") {
+      out += "\\n";
+      changed = true;
+    } else out += c;
+  }
+  return changed && quote === null ? out : null;
+}
+
+/** `${x}` written outside a template (as in Metric("n", ${$n})): read as a template. */
+export function wrapBareTemplates(source: string): string | null {
+  let out = "";
+  let quote: string | null = null;
+  let changed = false;
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]!;
+    if (quote !== null) {
+      if (c === "\\") { out += c + (source[i + 1] ?? ""); i++; continue; }
+      if (c === quote) quote = null;
+      out += c;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") { quote = c; out += c; continue; }
+    if (c === "$" && source[i + 1] === "{") {
+      let depth = 0;
+      let j = i + 1;
+      for (; j < source.length; j++) {
+        if (source[j] === "{") depth++;
+        else if (source[j] === "}" && --depth === 0) break;
+        else if (source[j] === "\n") break;
+      }
+      if (source[j] === "}") {
+        out += "`" + source.slice(i, j + 1) + "`";
+        i = j;
+        changed = true;
+        continue;
+      }
+    }
+    out += c;
+  }
+  return changed ? out : null;
+}
+
+const ARROW_BODY = /=>\s*\{\s*(?:const|let|var|return)\b/;
+const ARROW_HINT = "arrow functions take one expression, not a { … } body with const/return: write (x) => expr, and name shared values on their own lines (name = expr)";
+
+const note = (message: string): Diagnostic => ({ severity: "warning", line: 1, column: 1, message: "auto-fixed: " + message });
+
 /** `compile` with the render-time fixes, including a ```ui fence nested inside the block. */
 export function compileFixed(source: string, catalog: Catalog): ReturnType<typeof compileWith> {
   const nested = FENCE.exec(source);
-  const out = compileWith(nested ? nested[1]! : source, catalog, fixStatements);
-  if (!nested) return out;
-  const note: Diagnostic = { severity: "warning", line: 1, column: 1, message: "auto-fixed: removed a ```ui fence nested inside the block" };
-  return { ...out, diagnostics: [note, ...out.diagnostics] };
+  const notes: Diagnostic[] = nested ? [note("removed a ```ui fence nested inside the block")] : [];
+  let code = nested ? nested[1]! : source;
+  let out = compileWith(code, catalog, fixStatements);
+  // Source-level repairs, only for a block that fails, and only kept when they make it compile.
+  if (out.program === null) {
+    const tries: [string | null, string][] = [
+      [joinBrokenStrings(code), "joined a string that was broken across lines"],
+      [wrapBareTemplates(code), "read `${x}` outside backticks as a template"],
+    ];
+    for (const [next, what] of tries) {
+      if (next === null) continue;
+      const again = compileWith(next, catalog, fixStatements);
+      if (again.program !== null || again.diagnostics.filter((d) => d.severity === "error").length < out.diagnostics.filter((d) => d.severity === "error").length) {
+        code = next;
+        out = again;
+        notes.push(note(what));
+        if (out.program !== null) break;
+      }
+    }
+  }
+  if (out.program === null) {
+    const m = ARROW_BODY.exec(code);
+    if (m) {
+      const line = code.slice(0, m.index).split("\n").length;
+      const column = m.index - code.lastIndexOf("\n", m.index - 1);
+      // The parser's own message ("expected `:` after the object key") hides the cause: say it first.
+      return { program: null, diagnostics: [{ severity: "error", line, column, message: ARROW_HINT }, ...notes, ...out.diagnostics] };
+    }
+  }
+  return notes.length === 0 ? out : { ...out, diagnostics: [...notes, ...out.diagnostics] };
 }

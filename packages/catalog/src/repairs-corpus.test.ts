@@ -104,6 +104,8 @@ const CORPUS: readonly [string, string, RegExp | null][] = [
   ["13 Tabs {label: panel}", 'Tabs({A: Text("a"), B: Text("b")})', /\{label: panel\}/],
   ["13 Tabs more panels than labels", 'Tabs(["A"], [Text("a"), Text("b")])', /1 labels for 2 panels; added labels/],
   ["13 Tabs more labels than panels", 'Tabs(["A", "B", "C"], [Text("a")])', /3 labels for 1 panels; dropped/],
+  ["16 string broken across lines (usage scan)", 'Card("x", [\n  Table(["A"], [["one long\ncell"]])\n])', /joined a string that was broken across lines/],
+  ["16 ${x} outside backticks (usage scan)", '$n = 2\nCard("x", [Metric("Sessions", ${$n})])', /outside backticks/],
 ];
 
 describe("render-time fixes corpus", () => {
@@ -154,6 +156,17 @@ describe("render-time fixes corpus", () => {
     expect(run('Chart("box", [], {a: [1, 2, 3, 4, 5]})').fixes).toEqual([]);
     expect(run('Chart("histogram", [], {a: [1, 2, 3]})').fixes).toEqual([]);
     expect(run('Chart("bar", [], [1, 2])').fixes).toEqual([]);
+  });
+
+  it("names the cause of a block-bodied arrow (usage scan)", () => {
+    const r = run('$xs = [1]\nshown = $xs.filter((e) => {\n  const n = e + 1\n  return n > 1\n})\nText(fmt(shown.length))');
+    expect(r.program).toBeNull();
+    expect(r.errors[0]).toMatch(/arrow functions take one expression/);
+  });
+
+  it("never joins a string that stays unterminated, and leaves template text alone", () => {
+    expect(run('Text("open\nText("x")').program).toBeNull();
+    expect(run('$n = 1\nText(`n=${$n}`)').fixes).toEqual([]);
   });
 
   it("changes nothing in a valid block", () => {

@@ -76,6 +76,24 @@ describe("renderBlock", () => {
     }
   });
 
+  it("shows errors as a compact callout: icon, first error, the rest collapsed (none hidden)", async () => {
+    vi.useFakeTimers();
+    try {
+      const root = mount('Card("Hi", [Nope(), Nope2(), Nope3()])');
+      await vi.advanceTimersByTimeAsync(SETTLE_MS + 50);
+      const diag = root.querySelector(".g-diag")!;
+      expect(diag.getAttribute("role")).toBe("alert");
+      expect(diag.querySelector("svg")).not.toBeNull();
+      expect(diag.querySelector(".g-diag-m")?.textContent).toMatch(/Nope/);
+      const more = diag.querySelector("details.g-diag-more")!;
+      expect(more.hasAttribute("open")).toBe(false);
+      expect(more.querySelector("summary")?.textContent).toMatch(/^\+\d+ more$/);
+      expect(more.querySelector("pre")?.textContent).toMatch(/Nope3/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps $state across a re-invocation with new code (streaming)", async () => {
     const code = '$n = 1\nButton("inc", Set($n, $n + 1))\nText("n=" + $n)';
     let root = mount(code);

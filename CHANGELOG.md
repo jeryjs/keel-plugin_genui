@@ -4,6 +4,14 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Fixed
+- Strings broken across lines and `${x}` written outside backticks now render as auto-fixed cards instead of failing.
+- A block-bodied arrow function (`=> { const …; return … }`) now reports the real cause first.
+
+### Changed
+- Card errors show as a compact callout: an icon, the first error, and the rest under a collapsed "+N more".
+- Code and rare-input styles load with their lazy chunks, keeping the first load small.
+
 ## [0.1.0] - 2026-12-30
 
 First tagged release: a Keel plugin that renders ```ui and ```app blocks as live, interactive cards.

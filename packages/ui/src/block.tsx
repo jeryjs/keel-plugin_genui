@@ -12,6 +12,7 @@ import { BLOCK_CLASS, blockRecord, fallbackKey, migrateBlock, notify, resolveKey
 import { CSS } from "./theme";
 import { trackMotion } from "./settings";
 import { SourceToggle, SOURCE_CSS } from "./source";
+import { Icon } from "./icons";
 import "./components";
 
 /** How long a broken block must stay unchanged before its diagnostics show (the reply may still be writing it). */
@@ -53,12 +54,26 @@ export function Block({ code, storeKey, host, keyed = true }: BlockProps) {
   );
 }
 
-function Diagnostics({ items }: { items: readonly Diagnostic[] }) {
+/** A compact callout: icon, the first problem, the rest in a collapsed "+N more" (never hidden; the source toggle has the code). */
+export function Diagnostics({ items }: { items: readonly Diagnostic[] }) {
   const errors = items.filter((item) => item.severity === "error");
-  const shown = (errors.length > 0 ? errors : items).slice(0, 3);
-  if (shown.length === 0) return null;
-  const more = (errors.length > 0 ? errors : items).length - shown.length;
-  return <pre class="g-diag" role="alert">{formatDiagnostics(shown) + (more > 0 ? `\n…and ${more} more` : "")}</pre>;
+  const list = errors.length > 0 ? errors : items;
+  if (list.length === 0) return null;
+  const [first, ...rest] = list;
+  return (
+    <div class="g-diag" role="alert">
+      <Icon name="alerttriangle" class="g-diag-i" size={14} />
+      <div class="g-grow">
+        <div class="g-diag-m">{formatDiagnostics([first!])}</div>
+        {rest.length > 0 ? (
+          <details class="g-diag-more">
+            <summary>+{rest.length} more</summary>
+            <pre>{formatDiagnostics(rest)}</pre>
+          </details>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function Live({ program, notes, code, complete, keyed, storeKey, host }: { program: Program; notes: readonly Diagnostic[]; code: string; complete: boolean; keyed: boolean; storeKey: string; host: HostAdapter }) {

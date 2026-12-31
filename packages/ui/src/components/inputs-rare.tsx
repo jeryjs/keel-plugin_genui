@@ -105,3 +105,6 @@ export function EditableTable({ props }: { props: Props }) {
     </Field>
   );
 }
+
+/** Rating, Swatches and EditableTable cells: ships with this lazy chunk, not the eager theme. */
+export const CSS = ".g-rating{display:inline-flex;gap:2px}.g-rating button{border:0;background:none;padding:2px;cursor:pointer;color:var(--g-border)}\n.g-rating button.on{color:#e3a008}.g-rating button.on svg{fill:currentColor}\n.g-swatches{display:flex;flex-wrap:wrap;gap:10px}\n.g-swatch{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;padding:2px;cursor:pointer;max-width:6rem}\n.g-swatch:disabled{cursor:default}.g-swatch>span:first-child{width:40px;height:40px;border-radius:8px;border:1px solid var(--g-border)}\n.g-swatch[aria-pressed=true]>span:first-child{outline:2px solid var(--g-accent);outline-offset:2px}\n.g-swatch .g-small{overflow-wrap:anywhere;text-align:center;color:var(--g-dim)}\n.g-cellinput{width:100%;min-width:4rem;border:1px solid transparent;border-radius:4px;background:none;padding:3px 6px}\n.g-cellinput:hover{border-color:var(--g-border)}";
