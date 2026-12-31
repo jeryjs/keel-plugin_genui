@@ -128,6 +128,8 @@ describe("commands", () => {
     const long = teachText("x".repeat(400));
     expect(long.length).toBeLessThanOrEqual(PROMPT_LIMIT);
     expect(long.endsWith("x".repeat(400))).toBe(true);
+    expect(long).toMatch(/Fence: ```ui/);
+    expect(plain).toMatch(/Fence: ```ui/);
     expect(() => teachText("y".repeat(PROMPT_LIMIT))).toThrow(/too long/);
   });
   it("/genui falls back to a compose push to the calling tab when host.prompt refuses", async () => {

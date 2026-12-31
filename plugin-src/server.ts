@@ -114,7 +114,7 @@ export const PROMPT_LIMIT = 8000;
 
 /**
  * The message /genui sends: the reference, then the user's prompt when given.
- * Fits Keel's prompt cap: the reference's worked examples are dropped first
+ * Fits Keel's prompt cap: the reference's worked examples are dropped first, then the Code work paragraph
  * (ui_examples, still registered in command mode, gives them on demand).
  */
 export function teachText(prompt: string, check = false): string {
@@ -125,7 +125,11 @@ export function teachText(prompt: string, check = false): string {
   if (full.length <= PROMPT_LIMIT) return full;
   const reference = referenceText({ check });
   const cut = reference.lastIndexOf("\nExamples:");
-  const lean = build((cut > 0 ? reference.slice(0, cut) : reference) + "\nFor worked examples call ui_examples([\"Card\", \"Data\"]).");
+  const pointer = "\nFor worked examples call ui_examples([\"Card\", \"Data\"]).";
+  let lean = build((cut > 0 ? reference.slice(0, cut) : reference) + pointer);
+  // Still over (a long prompt): drop the Code work paragraph too; fence, syntax and components always stay.
+  const work = reference.indexOf("\nCode work:");
+  if (lean.length > PROMPT_LIMIT && work > 0 && work < cut) lean = build(reference.slice(0, work) + pointer);
   if (lean.length > PROMPT_LIMIT) throw new Error(`Prompt too long for /genui: send it as a normal message after running /genui alone (${lean.length - PROMPT_LIMIT} characters over Keel's limit)`);
   return lean;
 }

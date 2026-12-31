@@ -70,6 +70,8 @@ describe("data wiring", () => {
     const data = fakeData();
     const root = mount('d = Load("a.json")\nText(d.title)\nSnippet("src/x.ts", 2, 3)', browserAdapter({ data }));
     await tick();
+    // Snippet is a lazy chunk (with its own CSS): wait for it rather than a fixed tick.
+    await vi.waitFor(() => expect(root.textContent).toContain("l2"));
     expect(data.read).toHaveBeenCalledWith("a.json", false);
     expect(data.read).toHaveBeenCalledWith("src/x.ts", true);
     expect(root.textContent).toContain("from a.json");
