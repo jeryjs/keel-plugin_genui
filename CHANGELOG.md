@@ -9,6 +9,7 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 - A block-bodied arrow function (`=> { const …; return … }`) now reports the real cause first.
 
 ### Changed
+- The card reference spells out the exact fence: ```ui alone on its own line, closed by ``` alone, never nested in another code block.
 - Card errors show as a compact callout: an icon, the first error, and the rest under a collapsed "+N more".
 - Code and rare-input styles load with their lazy chunks, keeping the first load small.
 
