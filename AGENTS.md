@@ -30,8 +30,8 @@ Generative UI plugin for **Keel** (keel-agent ≥0.138, plugin apiVersion 2). Ag
 
 ## Releases
 - Every user-visible change adds a line under `## [Unreleased]` in CHANGELOG.md (Added / Changed / Fixed / Removed).
-- To release: move Unreleased into `## [X.Y.Z] - YYYY-MM-DD`, set the same version in package.json and plugin/manifest.json (verify checks they match), commit `chore: release vX.Y.Z`, then `git tag -a vX.Y.Z -m "vX.Y.Z"`.
+- To release: move Unreleased into `## [X.Y.Z] - YYYY-MM-DD`, set the same version in package.json and plugin/manifest.json (verify checks they match), commit either separately or along with relevant change's commit, then `git tag -a vX.Y.Z -m "vX.Y.Z"`.
 - Semver: patch for fixes, minor for features and settings, major for DSL or protocol breaks.
 
 ## Done means
-Spec checklist ticked, commands 1–4 green in your worktree, one focused commit, short report: what changed, commands run with results, anything skipped and why.
+Spec checklist ticked, commands 1–4 green in your worktree, short report: what changed, commands run with results, anything skipped and why.

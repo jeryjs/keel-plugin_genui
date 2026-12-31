@@ -4,6 +4,8 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
 ### Added
 - Cards that stream in fade in gently; history and remounted cards never animate, and the animations setting and reduced motion turn it off.
 
@@ -13,13 +15,14 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 - A block-bodied arrow function (`=> { const …; return … }`) now reports the real cause first.
 
 ### Changed
+- Buttons, tabs, inputs and tables: consistent heights, hover and active states, keyboard focus rings, sticky table headers and row hover.
 - The card reference spells out the exact fence: ```ui alone on its own line, closed by ``` alone, never nested in another code block.
 - Card errors show as a compact callout: an icon, the first error, and the rest under a collapsed "+N more".
 - Code and rare-input styles load with their lazy chunks, keeping the first load small.
 
 ## [0.1.0] - 2026-12-30
 
-First tagged release: a Keel plugin that renders ```ui and ```app blocks as live, interactive cards.
+First tagged release: a Keel plugin that renders ` ```ui` and ` ```app` blocks as live, interactive cards.
 
 ### Added
 - **Language:** the genui DSL (ported from ComicBit/bb-plugin-genui, Apache-2.0) with `$state`, named and positional args, expressions, streaming compile and input probes; `Query`, `Mutation`, `Run`, `Reset`, `Do`, `Queue` and `Other`.
