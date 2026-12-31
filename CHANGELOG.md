@@ -4,6 +4,9 @@ All notable changes to keel-genui. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+- Cards that stream in fade in gently; history and remounted cards never animate, and the animations setting and reduced motion turn it off.
+
 ### Fixed
 - Decision: score columns line up, the weight steppers are compact, and the leading option is clearly highlighted.
 - Strings broken across lines and `${x}` written outside backticks now render as auto-fixed cards instead of failing.

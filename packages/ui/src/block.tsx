@@ -285,6 +285,9 @@ export function renderBlock(code: string, _ctx?: RenderContext, host: HostAdapte
     }
     const final = key ?? fallback;
     const record = migrateBlock(fallback, final);
+    // Entrance fade only for a block first seen while its reply still streams (keyed per msgId:fence): never history or a remount.
+    if (!record.entered && record.height === null && !compileStreaming(code).complete) el.setAttribute("data-enter", "");
+    record.entered = true;
     draw(final, true);
     if (record.height !== null) el.style.minHeight = record.height + "px";
     if (typeof ResizeObserver === "function") {

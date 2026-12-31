@@ -94,6 +94,19 @@ describe("renderBlock", () => {
     }
   });
 
+  it("fades in only a card first seen while streaming, never a finished or remounted one", async () => {
+    const finished = mount('Card("a", [Text("x")])').host as HTMLElement;
+    await tick();
+    expect(finished.hasAttribute("data-enter")).toBe(false);
+    clearBlocks();
+    const first = mount('Card("b", [Text("y').host as HTMLElement;
+    await tick();
+    expect(first.hasAttribute("data-enter")).toBe(true);
+    const next = mount('Card("b", [Text("yz').host as HTMLElement; // the same block, re-invoked while streaming
+    await tick();
+    expect(next.hasAttribute("data-enter")).toBe(false);
+  });
+
   it("keeps $state across a re-invocation with new code (streaming)", async () => {
     const code = '$n = 1\nButton("inc", Set($n, $n + 1))\nText("n=" + $n)';
     let root = mount(code);

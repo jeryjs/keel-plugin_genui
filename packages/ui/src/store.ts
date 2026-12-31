@@ -17,6 +17,8 @@
 import type { DataRuntime, LoadedData, Value } from "@genui/lang";
 
 export interface BlockRecord {
+  /** Set once the block has mounted: later mounts (scroll-back, history) never fade in. */
+  entered?: boolean;
   /** $state values the user changed (keys without `$`). */
   changed: Record<string, Value>;
   /** Height in px the block last settled at, to reserve on remount. */
